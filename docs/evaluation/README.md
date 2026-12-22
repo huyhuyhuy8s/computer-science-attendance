@@ -84,7 +84,7 @@ là do chọn nhầm người đứng cạnh, vì bộ đo lấy mặt to nhất
 | LBP, không học sâu [10] | 66,03 ± 1,37 | 54,67 ± 1,95 | 49,98 ± 2,80 | 0,5% | 44,4% |
 
 Trên LFW, MobileFaceNet chỉ kém R50 0,3 điểm. Trên người Việt nó bỏ sót gấp ba. Chọn theo LFW sẽ chọn sai. R100 tốt hơn
-R50 gần 4 điểm nhưng tính vector chậm gấp 1,8 lần (35 so với 19 ms trên GTX 1650), nên chưa đổi; đây là hướng nâng cấp rõ
+R50 gần 4 điểm nhưng tính vector chậm hơn khoảng 1,8 lần (35 so với 19 ms trên GTX 1650, đo sơ bộ 10 lần khi máy đang bận), nên chưa đổi; đây là hướng nâng cấp rõ
 ràng nếu chạy GPU.
 
 **Chênh lệch theo nhóm người.** Cùng mô hình, cùng ngưỡng 0,35: FMR trên LFW là 5,8 × 10⁻⁶, trên người Việt là
@@ -107,9 +107,13 @@ trong 58 bạn cùng lớp, chọn đúng người có khuôn mặt giống bạ
 | **0,45, trung bình 5 ảnh (đang dùng)** | **4,0%** | **0,022%, khoảng 1 trên 4.500** |
 | 0,45, chỉ 1 ảnh đăng ký | 30,0% | 0,006% |
 
-- **Chọn ngưỡng.** Chính sách đặt trước khi xem số: người giống nhất lọt qua không quá 1 trên 1.000, từ chối nhầm không quá
+- **Ngưỡng ban đầu.** 0,55 / 0,40 mới chỉ được thử trên khuôn mặt tổng hợp DigiFace-1M
+  ([ADR 0003](../adr/0003-so-khop-theo-tung-anh.md)), nơi mọi ngưỡng từ 0,40 đều nhận nhầm 0. ADR đó đã lưu ý phải đo lại
+  trên người thật; phần này làm việc đó.
+- **Chọn ngưỡng.** Chính sách, đặt ra sau khi đã xem kết quả sơ bộ trên cả bộ dữ liệu: người giống nhất lọt qua không quá 1 trên 1.000, từ chối nhầm không quá
   1,5%. Trên 20 lần chia đôi, ngưỡng trên nằm trong 0,42 đến 0,45, ngưỡng dưới trong 0,33 đến 0,39. Trên nhóm người
-  **chưa dùng để chọn**, lọt qua 0,08% (0,01 đến 0,15%) và từ chối 1,4% (0,6 đến 2,4%). Hệ thống lấy 0,45 và 0,35, làm tròn
+  **chưa dùng để chọn**, lọt qua 0,08% (0,01 đến 0,15%) và từ chối 1,4% (0,6 đến 2,4%). Phép chia đôi cho biết lựa chọn
+  có giữ được trên người khác không, không phải một kiểm định đăng ký trước. Hệ thống lấy 0,45 và 0,35, làm tròn
   về phía ít nhận tự động hơn và ít từ chối thẳng hơn.
 - **Trung bình 5 ảnh.** So ở cùng mức an toàn (người giống nhất lọt qua 0,03%): 3,7% so với 6,1%. Trung bình khử nhiễu riêng
   của từng ảnh, còn lấy ảnh giống nhất cho người lạ năm cơ hội để giống.

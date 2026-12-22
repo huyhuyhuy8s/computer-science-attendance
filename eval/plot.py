@@ -41,6 +41,66 @@ plt.rcParams.update(
 )
 
 
+ENGLISH = {
+    " (đang dùng)": " (in use)",
+    " (không học sâu)": " (no deep learning)",
+    "Người Việt": "Vietnamese faces",
+    "Chính chủ bị từ chối": "Honest students not accepted",
+    "Người giống nhất bị nhận nhầm": "Most similar classmate accepted",
+    "Người giống nhất trong lớp": "Most similar classmate",
+    "Chính chủ": "Same person",
+    "0,55 cũ": "0.55 (old)",
+    "0,35": "0.35",
+    "0,45": "0.45",
+    "0,55": "0.55",
+    "Phân bố độ giống, lớp 59 người": "Similarity scores, class of 59",
+    "Tỉ lệ ảnh in lọt qua": "Share of prints accepted",
+    "Tỉ lệ": "Share",
+    "Cosine": "Cosine similarity",
+    "Cách ghép 5 ảnh đăng ký": "Combining the enrolment photos",
+    "Ảnh giống nhất trong 5": "Best of 5 photos",
+    "Trung bình 5 ảnh": "Mean of 5 photos",
+    "Chỉ 1 ảnh": "One photo",
+    "Theo cạnh ảnh (cũ)": "Image axis (old)",
+    "Theo đường mắt": "Eye line",
+    "Góc quay thật (độ)": "True yaw (degrees)",
+    "Độ lệch mũi / khoảng cách mắt": "Nose offset / eye distance",
+    "Ảnh in nghiêng vượt bước quay đầu": "Tilted prints passing the turn check",
+    "Ngưỡng quay": "Turn threshold",
+    "đang dùng, cách": "eye line, distance",
+    "cũ, cách": "image axis, distance",
+    " lần bề rộng ảnh": " print widths",
+    "Thiếu sáng": "Dark (gain)",
+    "Dư sáng": "Over-exposed (gain)",
+    "Mất nét": "Defocus (sigma, px)",
+    "Rung tay": "Motion blur (px)",
+    "Nhiễu": "Noise (sigma)",
+    "Nén JPEG": "JPEG quality",
+    "Mặt nhỏ (px)": "Face width (px)",
+    "Che từ cằm": "Covered from chin (share)",
+    "Tìm thấy mặt": "Face found",
+    "Nhận ngay": "Accepted",
+    "Ngưỡng cũ": "Old threshold",
+    "Chống giả mạo thụ động, CelebA-Spoof": "Passive anti-spoofing, CelebA-Spoof",
+    "người thật bị chặn": "genuine blocked",
+    "ảnh giả lọt qua": "attacks accepted",
+    "Kết hợp": "Combined",
+    "Thời gian trả lời theo tải": "Response time under load",
+    "Yêu cầu cùng lúc": "Concurrent requests",
+    "Đầu vào": "Input",
+    "trung vị": "median",
+}
+
+
+def translate() -> None:
+    """The figures are labelled in Vietnamese; the English paper uses the same ones."""
+    for text in plt.gcf().findobj(matplotlib.text.Text):
+        label = text.get_text()
+        for vi in sorted(ENGLISH, key=len, reverse=True):
+            label = label.replace(vi, ENGLISH[vi])
+        text.set_text(label)
+
+
 def distributions(r: dict[str, Any], ax: list[Any]) -> None:
     c, t = r["classroom"], r["thresholds"]
     b = np.array(c["hist"]["bins"])
@@ -59,10 +119,12 @@ def distributions(r: dict[str, Any], ax: list[Any]) -> None:
         ("0,45", t["new"]["high"], "-"),
         ("0,55 cũ", t["old"]["high"], "--"),
     ):
-        ax[0].axvline(x, ymax=0.9, color="#111", ls=style, lw=1.4)
-        ax[0].text(x, 0.92, name, transform=ax[0].get_xaxis_transform(), ha="center", fontsize=9)
-    ax[0].set(title="Phân bố độ giống, lớp 59 người", xlabel="Cosine", ylabel="Tỉ lệ")
-    ax[0].legend(fontsize=9, loc="center right")
+        ax[0].axvline(x, color="#111", ls=style, lw=1.4)
+        ax[0].text(
+            x - 0.008, 0.97, name, transform=ax[0].get_xaxis_transform(), ha="right", va="top", rotation=90, fontsize=9
+        )
+    ax[0].set(title="Phân bố độ giống, lớp 59 người", xlabel="Cosine", ylabel="Tỉ lệ", ylim=(0, 0.2))
+    ax[0].legend(fontsize=9, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2)
     for key, label, color in (
         ("best_of_5", "Ảnh giống nhất trong 5", ORANGE),
         ("mean_of_5", "Trung bình 5 ảnh (đang dùng)", CYAN),
@@ -85,11 +147,14 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--results", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--english", action="store_true")
     args = ap.parse_args()
     r: dict[str, Any] = json.loads(args.results.read_text())
     args.out.mkdir(parents=True, exist_ok=True)
 
     def save(name: str) -> None:
+        if args.english:
+            translate()
         plt.savefig(args.out / f"{name}.png")
         plt.close()
 

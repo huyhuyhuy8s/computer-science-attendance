@@ -100,10 +100,10 @@ export default async function EvaluationPage() {
         <Section title="Chọn ngưỡng: tiện cho sinh viên hay chặt với người điểm danh hộ">
           <p className="max-w-prose text-pretty">
             Mỗi khuôn mặt thành một dãy 512 số. Hai ảnh càng giống thì cosine giữa hai dãy càng gần 1. Ngưỡng cũ 0,55
-            lấy theo thói quen, khiến {percent(oldReview, 0)} sinh viên trung thực phải chờ duyệt. Chọn lại trên một nửa
-            số người rồi kiểm tra trên nửa còn lại, {classroom.calibration.splits} lần, ngưỡng hợp lý nằm trong khoảng{" "}
-            {number(classroom.calibration.high.low, 2)} đến {number(classroom.calibration.high.high, 2)}. Hệ thống dùng{" "}
-            {number(high, 2)}, nghiêng về phía an toàn.
+            mới chỉ được thử trên khuôn mặt tổng hợp. Với ảnh người thật, nó khiến {percent(oldReview, 0)} sinh viên trung thực
+            phải chờ duyệt. Chọn lại trên một nửa số người rồi kiểm tra trên nửa còn lại, {classroom.calibration.splits}{" "}
+            lần, ngưỡng hợp lý nằm trong khoảng {number(classroom.calibration.high.low, 2)} đến{" "}
+            {number(classroom.calibration.high.high, 2)}. Hệ thống dùng {number(high, 2)}, nghiêng về phía an toàn.
           </p>
           <ThresholdExplorer
             size={classroom.size}

@@ -5,7 +5,8 @@
 
 ## Bối cảnh
 
-Ngưỡng 0,55 / 0,40, luật "lấy ảnh giống nhất trong 5" và góc quay 0,14 được đặt theo kinh nghiệm, chưa từng đo. Đo trên
+Ngưỡng 0,55 / 0,40 trước đây được đo trên khuôn mặt tổng hợp (ADR 0003), kèm lưu ý phải đo lại trên ảnh người thật.
+Góc quay 0,14 thì chưa từng đo. Đo trên
 người Việt và trên các bộ chuẩn (xem `docs/evaluation/`) cho thấy ba điều:
 
 - Ở 0,55, 27,7% lượt điểm danh đúng người vẫn phải chờ giảng viên duyệt.

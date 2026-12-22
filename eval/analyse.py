@@ -307,7 +307,8 @@ def classroom(e: np.ndarray, w: np.ndarray, classes: int = 6000) -> dict[str, An
 def calibrate(e: np.ndarray, w: np.ndarray, splits: int = 20, classes: int = 150) -> dict[str, Any]:
     """Choose the thresholds on half of the people, then measure them on the other half.
 
-    Policy, fixed before looking at any score:
+    Policy. Written after a first look at the whole set, so this checks that the choice holds for
+    other people; it is not a pre-registered test:
     high: the most similar classmate is accepted without review at most once in 1,000 accounts
     low:  at most 1.5% of honest students are refused outright
     """
