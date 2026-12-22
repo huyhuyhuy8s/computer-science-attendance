@@ -26,12 +26,16 @@ class DetectedFace:
     bbox is (x1, y1, x2, y2) in pixels of the oriented image.
     embedding is L2-normalised, shape (EMBEDDING_DIM,).
     quality is in [0, 1]; faces below the configured minimum are not matched.
+    yaw: nose offset from the middle of the eyes, in eye distances (> 0: turned to their left).
+    pitch: nose height between the eyes (0) and the mouth (1); smaller when looking up.
     """
 
     bbox: tuple[float, float, float, float]
     det_score: float
     quality: float
     embedding: NDArray[np.float32]
+    yaw: float = 0.0
+    pitch: float = 0.5
 
 
 class FaceEngine(Protocol):

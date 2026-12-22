@@ -1,6 +1,6 @@
 # ADR 0003: So khớp theo từng ảnh rồi gộp theo lượt
 
-- Trạng thái: Đề xuất (đã có số liệu trên dữ liệu tổng hợp; cần xác nhận lại trên ảnh thật có đồng ý)
+- Trạng thái: Đã thay thế bởi ADR 0008–0010
 - Ngày: 2026-12-19
 
 ## Bối cảnh

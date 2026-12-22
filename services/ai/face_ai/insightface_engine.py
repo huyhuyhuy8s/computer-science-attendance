@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 
 from face_ai.engine import DetectedFace, l2_normalize, pad_to_shrink
-from face_ai.quality import face_quality
+from face_ai.quality import face_quality, head_pose
 
 MODEL_NAME = os.environ.get("INSIGHTFACE_MODEL", "buffalo_l")
 DET_SIZE = int(os.environ.get("INSIGHTFACE_DET_SIZE", "1280"))
@@ -85,6 +85,8 @@ class InsightFaceEngine:
         results: list[DetectedFace] = []
         for f in self._faces(bgr, size):
             x1, y1, x2, y2 = (float(v) for v in f.bbox)
+            landmarks = np.asarray(f.kps) if f.kps is not None else None
+            yaw, pitch = head_pose(landmarks)
             results.append(
                 DetectedFace(
                     bbox=(x1 - ox, y1 - oy, x2 - ox, y2 - oy),
@@ -93,9 +95,11 @@ class InsightFaceEngine:
                         width=x2 - x1,
                         height=y2 - y1,
                         det_score=float(f.det_score),
-                        landmarks=np.asarray(f.kps) if f.kps is not None else None,
+                        landmarks=landmarks,
                     ),
                     embedding=l2_normalize(np.asarray(f.normed_embedding, dtype=np.float32)),
+                    yaw=yaw,
+                    pitch=pitch,
                 )
             )
         return results

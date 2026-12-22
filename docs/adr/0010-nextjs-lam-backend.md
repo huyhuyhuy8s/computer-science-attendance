@@ -27,6 +27,7 @@ nhưng khó sửa với người không quen Python. Riêng nhận diện khuôn
 ## Hệ quả
 
 - Database mới, không chuyển dữ liệu từ bản cũ.
-- Các phần của bản cũ (nhập Excel, lịch học, điểm danh, khiếu nại, báo cáo) phải viết lại; `services/api` và test
-  của nó được giữ làm tài liệu đối chiếu, **xóa khi chuyển xong**.
+- Nhập Excel, lịch học, điểm danh, khiếu nại và báo cáo đã được viết lại; mã FastAPI đã xóa, còn trong lịch sử Git và
+  repo gốc.
+- Ghép khuôn mặt trong ảnh lớp dùng cách tham lam (điểm cao trước) thay cho Hungarian: ảnh lớp giờ chỉ để gắn cờ.
 - Bỏ khỏi phiên bản đầu: đối chiếu mặt lạ khi đăng ký muộn (ADR 0002) và phát hiện về sớm.

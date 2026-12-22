@@ -1,6 +1,6 @@
 # ADR 0002: Duyệt đề xuất bổ sung (đăng ký muộn) cho buổi đã chốt
 
-- Trạng thái: Chấp nhận (chủ dự án duyệt ngày 2026-12-19)
+- Trạng thái: Đã thay thế bởi ADR 0008–0010
 - Ngày: 2026-12-19
 
 ## Bối cảnh

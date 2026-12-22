@@ -35,7 +35,8 @@ tmp="backups/.$name.partial"
 trap 'rm -f "$tmp"' EXIT
 
 # Write to a temporary file first so a failed dump never replaces a good one.
-docker compose exec -T postgres pg_dump -U attendance attendance | gzip >"$tmp"
+# Photos waiting for the lecturer live 14 days at most; a backup must not keep them longer.
+docker compose exec -T postgres pg_dump -U attendance --exclude-table-data=face_photos attendance | gzip >"$tmp"
 if [ -n "$passphrase_file" ]; then
   out="backups/$name.sql.gz.enc"
   openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "file:$passphrase_file" -in "$tmp" -out "$out"

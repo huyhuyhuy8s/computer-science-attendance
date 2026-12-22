@@ -7,7 +7,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="light" disableTransitionOnChange>
       {children}
-      <Toaster />
+      <Toaster position="top-center" />
     </ThemeProvider>
   );
 }

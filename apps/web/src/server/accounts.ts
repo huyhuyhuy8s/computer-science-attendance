@@ -1,22 +1,11 @@
 import { and, desc, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
-import { type Db, db } from "@db";
-import { auditLogs, authSessions, ROLES, type User, users } from "@db/schema";
+import { db } from "@db";
+import { authSessions, ROLES, type User, users } from "@db/schema";
 import { schoolDomains } from "@lib/auth";
 import { isLecturerEmail, studentEmail } from "@lib/school-accounts";
-
-/** A problem to show to the person using the app. */
-export class UserError extends Error {}
-
-type Executor = Pick<Db, "insert">;
-
-export async function audit(
-  tx: Executor,
-  entry: { actor: User | null; action: string; entity: string; entityId: string; before?: unknown; after?: unknown },
-): Promise<void> {
-  const { actor, ...rest } = entry;
-  await tx.insert(auditLogs).values({ ...rest, actorId: actor?.id ?? null });
-}
+import { UserError } from "@lib/user-error";
+import { audit } from "@server/audit";
 
 export const newAccount = z
   .object({

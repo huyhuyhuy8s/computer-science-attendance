@@ -23,6 +23,8 @@ MAX_BYTES = 10 * 1024 * 1024
 class Face(BaseModel):
     bbox: tuple[float, float, float, float]
     quality: float
+    yaw: float
+    pitch: float
     embedding: list[float]
 
 
@@ -64,7 +66,13 @@ def analyze(
         width=img.width,
         height=img.height,
         faces=[
-            Face(bbox=f.bbox, quality=f.quality, embedding=f.embedding.tolist())
+            Face(
+                bbox=f.bbox,
+                quality=f.quality,
+                yaw=f.yaw,
+                pitch=f.pitch,
+                embedding=f.embedding.tolist(),
+            )
             for f in engine.analyze(img, single_face=selfie)
         ],
     )

@@ -27,3 +27,16 @@ def face_quality(
             offset = abs(float(nose[0] - mid[0])) / eye_dist
             pose_score = float(np.clip(1.0 - offset, 0.0, 1.0))
     return round(size_score * 0.4 + det_score * 0.3 + pose_score * 0.3, 4)
+
+
+def head_pose(landmarks: NDArray[np.float32] | None) -> tuple[float, float]:
+    """(yaw, pitch) of a face from its 5 landmarks, see DetectedFace. Unknown: straight ahead."""
+    if landmarks is None or landmarks.shape != (5, 2):
+        return 0.0, 0.5
+    left_eye, right_eye, nose, left_mouth, right_mouth = landmarks
+    eyes, mouth = (left_eye + right_eye) / 2, (left_mouth + right_mouth) / 2
+    eye_dist = float(np.linalg.norm(right_eye - left_eye))
+    height = float(mouth[1] - eyes[1])
+    if eye_dist <= 0 or height <= 0:
+        return 0.0, 0.5
+    return float(nose[0] - eyes[0]) / eye_dist, float(nose[1] - eyes[1]) / height

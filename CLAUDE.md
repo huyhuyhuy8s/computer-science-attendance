@@ -4,11 +4,10 @@ File này là luật chung cho mọi người và mọi AI coding assistant (Cla
 
 ## 1. Dự án làm gì
 
-- Giảng viên chụp/tải ảnh lớp lên web, hệ thống nhận diện khuôn mặt và **đề xuất** danh sách có mặt; giảng viên xác nhận rồi chốt.
-- Một **buổi học (session)** có thể có **nhiều lượt điểm danh (round)** để ghi nhận sinh viên đi trễ.
+- Sinh viên tự điểm danh trên điện thoại bằng vị trí và khuôn mặt khi đang ở trường. Giảng viên theo dõi, duyệt các trường hợp đáng ngờ, duyệt đơn nghỉ và sửa kết quả.
 - Vai trò: `admin`, `lecturer`, `student`.
 - Sinh viên đăng nhập bằng `MSSV@student.hcmute.edu.vn`, giảng viên bằng email `@hcmute.edu.vn` do admin thêm (ADR 0007). Sinh viên xin tham gia lớp đang mở nhận yêu cầu và chỉ vào lớp khi giảng viên duyệt (ADR 0005).
-- Bản fork này đang chuyển sang sinh viên **tự điểm danh** trên điện thoại (ADR 0008) và buổi học **tự mở, tự đóng** theo lịch (ADR 0009). Hai ADR đó thắng khi mâu thuẫn với §4 và §5. Thuật ngữ: `GLOSSARY.md`.
+- Thuật ngữ: `GLOSSARY.md`. ADR 0001–0003 mô tả cách làm cũ, đã được ADR 0008–0010 thay thế.
 
 ## 2. Cấu trúc repo
 
@@ -16,7 +15,6 @@ File này là luật chung cho mọi người và mọi AI coding assistant (Cla
 attendance/
   apps/web/          # Next.js + TypeScript: giao diện, API, đăng nhập, nghiệp vụ, database (ADR 0010)
   services/ai/       # dịch vụ khuôn mặt (Python): FaceEngine, matching, HTTP nội bộ ở face_ai/server.py
-  services/api/      # backend FastAPI CŨ: chỉ để đối chiếu khi chuyển sang Next.js, không chạy, không sửa
   infra/             # docker-compose, Dockerfile, Caddy, cấu hình deploy
   eval/              # script + manifest tập kiểm thử (KHÔNG chứa ảnh)
   docs/              # ADR (docs/adr/), sơ đồ, hướng dẫn
@@ -33,57 +31,46 @@ Không tạo thư mục cấp cao mới khi chưa có ADR.
 |Công cụ|Vite+ (`vp`): format, lint, type check, test|
 | AI | InsightFace (SCRFD + ArcFace), ONNX Runtime, OpenCV, NumPy |
 | CSDL | PostgreSQL 16 + pgvector |
-| Lưu ảnh | Volume Docker trên VPS (mặc định) hoặc S3 / Cloudflare R2, luôn private |
 |Hạ tầng|Docker Compose trên máy MSI, Tailscale Funnel (HTTPS), GitHub Actions|
 
 Thêm thư viện mới: ghi lý do trong mô tả PR. Đổi một dòng trong bảng trên: cần ADR.
 
-## 4. Nghiệp vụ điểm danh nhiều lượt (BẮT BUỘC tuân thủ)
+## 4. Nghiệp vụ điểm danh (BẮT BUỘC tuân thủ)
 
-- `session` = một buổi học; `attendance_round` = một lượt điểm danh trong buổi (`round_no` 1, 2, 3...).
-- Lịch học hằng tuần (`class_schedules`, nghỉ/dời ở `schedule_exceptions`) lưu theo giờ địa phương; buổi mở từ lịch có `started_at` = giờ bắt đầu theo lịch, mỗi buổi theo lịch mở một lần; không tự tạo hay tự chốt buổi từ lịch (ADR 0004).
-- Ảnh (`session_photos`) luôn thuộc **một round**, không gắn thẳng vào session.
-- `round_marks(round_id, student_id, seen, method)` lưu ai được nhìn thấy ở lượt nào.
-- `attendance_records` là kết quả cuối của buổi, **luôn tính lại** từ `round_marks` + chỉnh sửa tay, không ghi đè trực tiếp từ AI:
-  - thấy ở round 1 (hoặc trong `late_after_minutes` đầu) → `present`
-  - lần đầu thấy ở round ≥ 2 → `late`, `check_in_at` = giờ của round đó
-  - không thấy ở round nào → `absent` (giảng viên có thể đổi thành `excused`)
-  - tùy chọn theo lớp: có ở round đầu nhưng không ở round cuối → `left_early`
-- Chỉnh sửa tay của giảng viên (`overridden_by`) luôn thắng kết quả tính tự động và phải ghi `audit_logs`.
-- Mỗi round so khớp với **toàn bộ** sinh viên của lớp (cần để phát hiện về sớm); giao diện đánh dấu "mới" cho người chưa được ghi nhận ở các round trước. Mọi detection đều được lưu.
-- Sau khi `POST /sessions/{id}/close` thì không mở thêm round; sửa sau đó chỉ qua khiếu nại/admin (ngoại lệ: giảng viên được duyệt đề xuất bổ sung từ đăng ký muộn, xem ADR 0002).
-- **Sinh viên đăng ký khuôn mặt muộn** (sau khi lượt đã chụp):
-  - Detection không khớp ai = "mặt lạ": lưu bbox + embedding (không lưu ảnh cắt), có `expires_at` = 30 ngày sau khi học kỳ kết thúc, hết hạn thì xóa.
-  - Khi sinh viên đăng ký xong, job `rematch_unknown_faces(student_id)` đối chiếu với mặt lạ của các lớp em đó học, chỉ trong các buổi còn hạn lưu (cả học kỳ).
-  - Kết quả khớp chỉ tạo **đề xuất bổ sung** cho giảng viên duyệt, không tự đổi `attendance_records`.
-  - Duyệt xong thì thêm `round_marks` cho đúng lượt chứa khuôn mặt đó rồi tính lại: lượt 1 → `present`, lượt ≥ 2 → `late`. Giờ đăng ký không ảnh hưởng trạng thái.
-  - Không khớp mặt nào → giữ `absent`; chỉ sửa được qua khiếu nại hoặc giảng viên sửa tay.
-  - Khi mở buổi, hiển thị cho giảng viên danh sách sinh viên chưa đăng ký khuôn mặt.
-- Logic tổng hợp nằm ở **một** hàm thuần (ví dụ `compute_session_attendance()`) có unit test đủ các trường hợp trên.
+- **Buổi học** (`sessions`) tự mở 30 phút trước giờ theo lịch và tự đóng (ADR 0009). `syncSessions()` chạy mỗi 30 giây, chạy lại bao nhiêu lần cũng cho cùng kết quả. Giảng viên mở được buổi ngoài lịch.
+- Lịch hằng tuần (`schedules`, nghỉ/dời ở `schedule_exceptions`) lưu theo giờ Việt Nam; thời điểm cụ thể lưu UTC.
+- **Kết quả điểm danh không lưu**, luôn tính bằng một hàm thuần `attendanceStatus()` theo thứ tự ưu tiên:
+  1. sửa tay của giảng viên (bản mới nhất trong `corrections`);
+  2. điểm danh của sinh viên: `flagged` thì chờ duyệt; đã nhận thì `present` nếu trước mốc trễ, ngược lại `late`;
+  3. đơn nghỉ đã duyệt → `excused`;
+  4. buổi đã đóng → `absent`.
+- Buổi không ai điểm danh → `unconfirmed`: không đánh vắng ai, hỏi giảng viên buổi học có diễn ra không.
+- Sửa tay bắt buộc có lý do, làm được cả sau khi đóng; sinh viên thấy ai sửa và vì sao.
+- Sinh viên vào lớp sau khi một buổi đã đóng thì không bị tính vắng buổi đó.
+- Đơn xin nghỉ chỉ gửi được trước giờ học. Sau khi đóng thì dùng khiếu nại; chấp nhận khiếu nại = một lần sửa tay.
 
 ## 5. Quy tắc AI / nhận diện
 
-- AI chỉ **đề xuất**; không bao giờ tự đánh vắng hoặc chốt buổi khi giảng viên chưa xác nhận.
-- Chỉ so khớp với sinh viên **thuộc lớp đó** (`enrollments`), không tìm trên toàn trường.
-- Mỗi sinh viên khớp tối đa một khuôn mặt mỗi round (gán bằng Hungarian), gộp kết quả nhiều ảnh trong round.
-- Hai ngưỡng: `>= THRESHOLD_HIGH` → có mặt; giữa hai ngưỡng → cần xác nhận; `< THRESHOLD_LOW` → mặt lạ. Ngưỡng đọc từ config, chọn bằng tập kiểm thử, không hard-code.
-- Ưu tiên bỏ sót hơn nhận nhầm người: tỉ lệ nhận nhầm là chỉ số quan trọng nhất.
-- Mọi embedding lưu kèm `model_version`; không bao giờ so khớp embedding của hai model khác nhau. Đổi model = migration tính lại toàn bộ embedding.
-- Mọi truy cập model đi qua interface `FaceEngine` (`detect`, `embed`, `quality`); code ngoài `services/ai` không import trực tiếp InsightFace/ONNX.
-- PR chạm vào `services/ai` phải chạy `eval/` và dán số liệu (recall, nhận nhầm, thời gian/ảnh) vào mô tả PR. Không merge nếu tỉ lệ nhận nhầm tăng.
-- Lưu ý giấy phép: trọng số pretrained của InsightFace chỉ dùng phi thương mại. Trước khi thương mại hóa phải đổi model hoặc mua license.
+- Điểm danh so khuôn mặt **1-1 với chính tài khoản đó** và được ghi nhận ngay nếu không có gì đáng ngờ (ADR 0008).
+- Đáng ngờ thì gắn cờ, **không bao giờ tự đánh vắng**: vị trí không rõ, khớp một phần, giống bạn cùng lớp, chung điện thoại, không thấy trong ảnh lớp.
+- Chỉ so với sinh viên cùng lớp, không tìm trên toàn trường.
+- Hai ngưỡng `MATCH_THRESHOLD_HIGH` / `LOW` đọc từ cấu hình, chọn bằng tập kiểm thử. Ưu tiên bỏ sót hơn nhận nhầm.
+- Server kiểm tra lại mọi thứ trên chính các ảnh gửi lên; không tin kết quả từ trình duyệt.
+- Mọi embedding lưu kèm `model_version`; không so embedding của hai model khác nhau.
+- Chỉ `services/ai` được import InsightFace/ONNX. PR đổi cách tìm hoặc nhận diện mặt phải chạy `eval/` và dán số liệu; không merge nếu tỉ lệ nhận nhầm tăng.
+- Trọng số pretrained của InsightFace chỉ dùng phi thương mại.
 
 ## 6. Bảo mật & dữ liệu sinh trắc học
 
 Dữ liệu khuôn mặt là dữ liệu cá nhân nhạy cảm (Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15, Nghị định 356/2025/NĐ-CP).
 
 - Phải có bản ghi `consents` trước khi lưu embedding; rút đồng ý → xóa embedding, chuyển sang điểm danh tay.
-- Chỉ lưu lâu dài **embedding**. Ảnh đăng ký xóa ngay sau khi tính embedding; ảnh lớp và mặt lạ giữ đến 30 ngày sau khi học kỳ kết thúc (cấu hình `RETENTION_DAYS_AFTER_SEMESTER`), job dọn dẹp chạy hằng ngày để xóa.
+- Chỉ lưu lâu dài **embedding**. Mỗi lần quét giữ **một** ảnh để giảng viên đối chiếu, xóa khi đã xác minh hoặc sau 14 ngày, và không nằm trong backup. Ảnh lớp và ảnh điểm danh không lưu. Vị trí chỉ lưu kết quả, không lưu tọa độ.
 - **KHÔNG** commit ảnh thật, embedding, file `.env`, khóa, dump DB vào Git.
 - **KHÔNG** ghi ảnh, embedding, email, mã sinh viên vào log ứng dụng.
-- Bucket ảnh private; trả ảnh cho client bằng presigned URL hết hạn ≤ 5 phút.
+- Ảnh đối chiếu chỉ trả cho giảng viên dạy sinh viên đó, `no-store`.
 - Phân quyền theo vai trò **và** theo lớp: giảng viên chỉ thấy lớp mình dạy, sinh viên chỉ thấy dữ liệu của mình. Mọi endpoint phải kiểm tra quyền ở tầng service, có test cho trường hợp bị từ chối.
-- Upload: chỉ JPEG/PNG/HEIC, tối đa 10 MB/ảnh, kiểm tra magic bytes, không tin extension.
+- Upload: giới hạn dung lượng, kiểm tra nội dung file, không tin extension.
 - Rate limit cho login và upload; đăng nhập chỉ bằng Google, không lưu mật khẩu (ADR 0006); JWT access ngắn hạn + refresh token.
 - Mọi thay đổi điểm danh ghi `audit_logs` (ai, lúc nào, trước, sau).
 
@@ -129,8 +116,6 @@ cd apps/web && npm run fix                # tự format và sửa lỗi lint
 cd services/ai && pytest && ruff check .
 python eval/run.py --engine insightface   # đánh giá model trên tập kiểm thử
 python eval/synthetic.py                  # dựng tập kiểm thử tổng hợp (DigiFace-1M) khi chưa có ảnh thật
-python eval/class_month.py --out ../attendance-testdata/class60-month   # 1 lớp 60 SV, 1 tháng (tổng hợp)
-python eval/run_month.py --data ../attendance-testdata/class60-month    # chạy cả pipeline, ghi results/report.md
 ```
 
 (Cập nhật mục này khi lệnh thật thay đổi.)

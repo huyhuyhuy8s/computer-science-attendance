@@ -1,6 +1,6 @@
 # ADR 0001: Một buổi học có nhiều lượt điểm danh
 
-- Trạng thái: Chấp nhận
+- Trạng thái: Đã thay thế bởi ADR 0008–0010
 - Ngày: 2026-12-18
 
 ## Bối cảnh

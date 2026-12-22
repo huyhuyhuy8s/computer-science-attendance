@@ -28,10 +28,6 @@ _Avoid_: Registration, face scan
 One meeting of a class for which attendance is taken.
 _Avoid_: Lesson, class
 
-**Round**:
-One lecturer-led pass of taking attendance within a session. A session can have several.
-_Avoid_: Scan, attempt
-
 **Check-in**:
 A student recording their own attendance at a session from their phone. Its time, compared with the session's scheduled start, decides whether they are present or late.
 _Avoid_: Registration, scan
@@ -41,11 +37,11 @@ A check-in with something suspicious about it, set aside for the lecturer to rev
 _Avoid_: Failed check-in, rejected check-in
 
 **Class Photo**:
-A photo of the room taken by the lecturer during a round, used to recognise who is present.
+A photo of the room taken by the lecturer to cross-check who checked in.
 _Avoid_: Scan, group selfie
 
 **Closed Session**:
-A session that no longer accepts check-ins or rounds. Its attendance can still change through a correction or an accepted appeal.
+A session that no longer accepts check-ins. Its attendance can still change through a correction or an accepted appeal.
 _Avoid_: Locked, finalised
 
 ### Exceptions

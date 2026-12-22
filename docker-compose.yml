@@ -43,6 +43,10 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       STUDENT_EMAIL_DOMAIN: ${STUDENT_EMAIL_DOMAIN:-student.hcmute.edu.vn}
       LECTURER_EMAIL_DOMAIN: ${LECTURER_EMAIL_DOMAIN:-hcmute.edu.vn}
+      FACE_SERVICE_URL: http://face:8000
+      MATCH_THRESHOLD_HIGH: ${MATCH_THRESHOLD_HIGH:-0.55}
+      MATCH_THRESHOLD_LOW: ${MATCH_THRESHOLD_LOW:-0.40}
+      CAMPUS_BOUNDS: ${CAMPUS_BOUNDS:-10.84979,106.76911,10.85436,106.77432}
     depends_on:
       postgres: { condition: service_healthy }
     healthcheck:

@@ -22,6 +22,17 @@ const schema = z.object({
   ADMIN_EMAIL: optional.pipe(z.email().toLowerCase().optional()),
   STUDENT_EMAIL_DOMAIN: domain.default("student.hcmute.edu.vn"),
   LECTURER_EMAIL_DOMAIN: domain.default("hcmute.edu.vn"),
+  FACE_SERVICE_URL: z.url().default("http://localhost:8000"),
+  /** Same person at or above HIGH; below LOW a different one; in between the lecturer decides. */
+  MATCH_THRESHOLD_HIGH: z.coerce.number().min(0).max(1).default(0.55),
+  MATCH_THRESHOLD_LOW: z.coerce.number().min(0).max(1).default(0.4),
+  /** Where check-in is allowed: south,west,north,east. Default: 1 Võ Văn Ngân (OpenStreetMap). */
+  CAMPUS_BOUNDS: z
+    .string()
+    .default("10.84979,106.76911,10.85436,106.77432")
+    .transform((v) => v.split(",").map(Number))
+    .pipe(z.tuple([z.number(), z.number(), z.number(), z.number()]))
+    .transform(([south, west, north, east]) => ({ south, west, north, east })),
 });
 
 let cached: z.infer<typeof schema> | undefined;

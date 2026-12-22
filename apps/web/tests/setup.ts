@@ -17,5 +17,5 @@ Object.assign(process.env, {
 beforeAll(() => migrate(db(), { migrationsFolder: "drizzle" }));
 
 afterEach(async () => {
-  await db().execute(sql`truncate users, auth_verifications, audit_logs restart identity cascade`);
+  await db().execute(sql`truncate users, classes, auth_verifications, audit_logs restart identity cascade`);
 });

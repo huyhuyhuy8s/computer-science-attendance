@@ -9,29 +9,57 @@ import {
   DropdownMenuTrigger,
 } from "@cone-labs/design/dropdown-menu";
 import { ThemeSwitcher, type ThemeSwitcherValue } from "@cone-labs/design/theme-switcher";
-import { CircleUserRoundIcon, LogOutIcon } from "lucide-react";
+import {
+  BookOpenIcon,
+  CalendarOffIcon,
+  CircleUserRoundIcon,
+  HistoryIcon,
+  HouseIcon,
+  InboxIcon,
+  LogOutIcon,
+  ScanFaceIcon,
+  UsersIcon,
+} from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { Brand } from "@components/brand";
 import type { Role } from "@db/schema";
 import { authClient } from "@lib/auth-client";
 import { ROLE_LABEL } from "@lib/labels";
-import { Brand } from "@components/brand";
 
-const NAV: Record<Role, { href: string; label: string }[]> = {
-  admin: [
-    { href: "/admin", label: "Tài khoản" },
-    { href: "/lecturer", label: "Lớp học" },
+const CLASSES = { href: "/lecturer", label: "Lớp học", Icon: BookOpenIcon };
+const REVIEW = { href: "/lecturer/review", label: "Cần duyệt", Icon: InboxIcon };
+const NAV: Record<Role, { href: string; label: string; Icon: typeof HouseIcon }[]> = {
+  admin: [{ href: "/admin", label: "Tài khoản", Icon: UsersIcon }, CLASSES, REVIEW],
+  lecturer: [CLASSES, REVIEW],
+  student: [
+    { href: "/student", label: "Trang chính", Icon: HouseIcon },
+    { href: "/student/history", label: "Lịch sử", Icon: HistoryIcon },
+    { href: "/student/leave", label: "Xin nghỉ", Icon: CalendarOffIcon },
+    { href: "/student/join", label: "Lớp học", Icon: BookOpenIcon },
+    { href: "/student/face", label: "Khuôn mặt", Icon: ScanFaceIcon },
   ],
-  lecturer: [{ href: "/lecturer", label: "Lớp học" }],
-  student: [{ href: "/student", label: "Trang chính" }],
 };
 
-export function AppHeader({ user }: { user: { name: string; email: string; role: Role } }) {
+type Props = { user: { name: string; email: string; role: Role }; waiting: number };
+
+/** Links in the header on large screens, a bar within thumb's reach on phones. */
+export function AppHeader({ user, waiting }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const nav = NAV[user.role];
+  // The most specific link: "/lecturer/review" is not also "/lecturer".
+  const active = nav
+    .filter(({ href }) => pathname === href || pathname.startsWith(`${href}/`))
+    .toSorted((a, b) => b.href.length - a.href.length)[0]?.href;
+  const badge = (href: string) =>
+    href === REVIEW.href && waiting > 0 ? (
+      <span className="rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground tabular-nums">
+        {waiting}
+      </span>
+    ) : null;
 
   async function signOut() {
     await authClient.signOut();
@@ -40,49 +68,67 @@ export function AppHeader({ user }: { user: { name: string; email: string; role:
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b bg-background">
-      <div className="mx-auto flex h-16 max-w-5xl items-center gap-4 px-4 sm:gap-8 sm:px-6">
-        <Link href={nav[0].href} aria-label="Điểm danh HCMUTE, về trang chính">
-          <Brand />
-        </Link>
-        {nav.length > 1 && (
-          <nav className="flex gap-1" aria-label="Chính">
+    <>
+      <header className="sticky top-0 z-20 border-b bg-background">
+        <div className="mx-auto flex h-16 max-w-5xl items-center gap-4 px-4 sm:gap-8 sm:px-6">
+          <Link href={nav[0].href} aria-label="Điểm danh HCMUTE, về trang chính">
+            <Brand />
+          </Link>
+          <nav className="flex gap-1 max-md:hidden" aria-label="Chính">
             {nav.map(({ href, label }) => (
               <Link
                 key={href}
                 href={href}
-                aria-current={pathname === href ? "page" : undefined}
-                className="rounded-md px-2.5 py-1.5 text-sm text-muted-foreground hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground"
+                aria-current={active === href ? "page" : undefined}
+                className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm text-muted-foreground hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground"
               >
                 {label}
+                {badge(href)}
               </Link>
             ))}
           </nav>
-        )}
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={<Button variant="ghost" size="icon-lg" className="ml-auto" aria-label="Tài khoản" />}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button variant="ghost" size="icon-lg" className="ml-auto" aria-label="Tài khoản" />}
+            >
+              <CircleUserRoundIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64">
+              <div className="space-y-0.5 px-2 py-1.5">
+                <p className="font-medium break-words">{user.name}</p>
+                <p className="text-sm break-all text-muted-foreground">{user.email}</p>
+                <p className="text-sm text-muted-foreground">{ROLE_LABEL[user.role]}</p>
+              </div>
+              <DropdownMenuSeparator />
+              <div className="flex items-center justify-between gap-3 px-2 py-1.5 text-sm">
+                Giao diện
+                <ThemeSwitcher aria-label="Giao diện" value={theme as ThemeSwitcherValue} onChange={setTheme} />
+              </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="pl-2" onClick={() => void signOut()}>
+                <LogOutIcon /> Đăng xuất
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header>
+      <nav
+        className="fixed inset-x-0 bottom-0 z-20 flex border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+        aria-label="Chính"
+      >
+        {nav.map(({ href, label, Icon }) => (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active === href ? "page" : undefined}
+            className="relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-xs text-muted-foreground aria-[current=page]:font-medium aria-[current=page]:text-primary"
           >
-            <CircleUserRoundIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-64">
-            <div className="space-y-0.5 px-2 py-1.5">
-              <p className="font-medium break-words">{user.name}</p>
-              <p className="text-sm break-all text-muted-foreground">{user.email}</p>
-              <p className="text-sm text-muted-foreground">{ROLE_LABEL[user.role]}</p>
-            </div>
-            <DropdownMenuSeparator />
-            <div className="flex items-center justify-between gap-3 px-2 py-1.5 text-sm">
-              Giao diện
-              <ThemeSwitcher aria-label="Giao diện" value={theme as ThemeSwitcherValue} onChange={setTheme} />
-            </div>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem className="pl-2" onClick={() => void signOut()}>
-              <LogOutIcon /> Đăng xuất
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </header>
+            <Icon className="size-5" aria-hidden />
+            {label}
+            <span className="absolute top-1 left-1/2 ml-2">{badge(href)}</span>
+          </Link>
+        ))}
+      </nav>
+    </>
   );
 }

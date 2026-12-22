@@ -14,6 +14,7 @@ export default defineConfig({
       "typescript/no-explicit-any": "error",
       // Base UI headings get their content from the parent: <CardTitle render={<h2 />}>Text</CardTitle>
       "jsx-a11y/heading-has-content": "off",
+      "jsx-a11y/control-has-associated-label": "off", // the same for <Button render={<a />}>Text</Button>
       "no-restricted-imports": [
         "error",
         { patterns: [{ regex: "^\\.\\./", message: "Use an alias from tsconfig.json: @components/…, @lib/…" }] },

@@ -3,7 +3,8 @@ import { Input } from "@cone-labs/design/input";
 import type { Metadata } from "next";
 import Form from "next/form";
 import { CreateAccountForm } from "@components/create-account-form";
-import { LockButton } from "@components/lock-button";
+import { ActionButton } from "@components/action-form";
+import { setAccountActiveAction } from "@app/(app)/admin/actions";
 import { schoolDomains } from "@lib/auth";
 import { requireRole } from "@lib/current-user";
 import { ROLE_LABEL } from "@lib/labels";
@@ -44,7 +45,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                     </p>
                     <p className="text-sm break-all text-muted-foreground">{a.email}</p>
                   </div>
-                  {a.id !== me.id && <LockButton userId={a.id} name={a.name} isActive={a.isActive} />}
+                  {a.id !== me.id && (
+                    <ActionButton
+                      action={setAccountActiveAction.bind(null, a.id, !a.isActive)}
+                      aria-label={`${a.isActive ? "Khoá" : "Mở khoá"} ${a.name}`}
+                    >
+                      {a.isActive ? "Khoá" : "Mở khoá"}
+                    </ActionButton>
+                  )}
                 </li>
               ))}
             </ul>

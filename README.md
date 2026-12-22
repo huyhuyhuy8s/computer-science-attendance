@@ -5,8 +5,12 @@ kết quả. Fork của [duyhungg/computer-science-attendance](https://github.co
 
 Quy tắc dự án: [CLAUDE.md](CLAUDE.md). Thuật ngữ: [GLOSSARY.md](GLOSSARY.md). Quyết định: [docs/adr](docs/adr).
 
-**Đang làm:** đã có đăng nhập bằng tài khoản trường và quản lý tài khoản. Lớp học, điểm danh và đơn nghỉ đang được
-chuyển từ backend cũ.
+## Luồng chính
+
+1. Giảng viên tạo lớp từ file Excel của phòng đào tạo và nhập lịch học.
+2. Sinh viên đăng nhập bằng email trường, đồng ý và quét khuôn mặt một lần.
+3. Buổi học tự mở điểm danh 30 phút trước giờ. Sinh viên điểm danh trên điện thoại khi ở trường.
+4. Giảng viên xem số liệu trực tiếp, duyệt các trường hợp đáng ngờ, đơn nghỉ và khiếu nại, và sửa kết quả khi cần.
 
 ## Thành phần
 
@@ -14,7 +18,6 @@ chuyển từ backend cũ.
 | --- | --- |
 | `apps/web` | Next.js: giao diện, đăng nhập, nghiệp vụ, database |
 | `services/ai` | Python: tìm khuôn mặt và tính embedding (InsightFace), HTTP nội bộ |
-| `services/api` | Backend FastAPI cũ, chỉ để đối chiếu, sẽ xóa (ADR 0010) |
 | `infra` | Deploy lên máy MSI, backup |
 | `eval` | Đánh giá model trên ảnh có nhãn |
 
