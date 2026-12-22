@@ -28,7 +28,7 @@ export function FaceScan({ again }: { again: boolean }) {
 
   if (scanning)
     return (
-      <div className="fixed inset-0 z-40 flex flex-col overflow-y-auto overscroll-contain bg-stage p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-stage-foreground">
+      <div className="fixed inset-0 z-40 m-0! flex flex-col overflow-y-auto overscroll-contain bg-stage p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-stage-foreground">
         <Button size="lg" className={`self-end ${ON_STAGE.quiet}`} onClick={() => setScanning(false)}>
           Dừng quét
         </Button>
