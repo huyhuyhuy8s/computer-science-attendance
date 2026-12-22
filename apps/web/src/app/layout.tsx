@@ -1,31 +1,24 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
-import { Toaster } from "@/components/ui/sonner";
+import { Providers } from "@components/providers";
 import "./globals.css";
 
-const font = Inter({
-  subsets: ["latin", "vietnamese"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
-  title: "Điểm danh khuôn mặt | HCMUTE",
-  description: "Điểm danh lớp học bằng ảnh",
+  title: { default: "Điểm danh | HCMUTE", template: "%s | Điểm danh HCMUTE" },
+  description: "Điểm danh lớp học bằng khuôn mặt",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#004776",
-  width: "device-width",
-  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fafafa" },
+    { media: "(prefers-color-scheme: dark)", color: "#0c0c0c" },
+  ],
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="vi" className={font.variable}>
-      <body className="min-h-dvh font-sans antialiased">
-        {children}
-        <Toaster />
+    <html lang="vi" suppressHydrationWarning>
+      <body className="min-h-dvh">
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

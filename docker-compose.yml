@@ -1,42 +1,12 @@
-# Local development and single-server production share this file.
-# Production: set DOMAIN in .env and Caddy fetches HTTPS certificates automatically.
-x-api-env: &api-env
-  # "production" refuses to start with a weak JWT_SECRET.
-  APP_ENV: ${APP_ENV:-development}
-  DATABASE_URL: postgresql+psycopg://attendance:${POSTGRES_PASSWORD}@postgres:5432/attendance
-  REDIS_URL: redis://redis:6379/0
-  QUEUE_BACKEND: rq
-  JWT_SECRET: ${JWT_SECRET}
-  # Photos live on a shared volume (single VPS). For S3 / Cloudflare R2 set
-  # STORAGE_BACKEND=s3 and the S3_* variables in .env instead.
-  STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
-  STORAGE_LOCAL_DIR: /srv/api/data/storage
-  S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
-  S3_BUCKET: ${S3_BUCKET:-attendance}
-  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
-  S3_SECRET_KEY: ${S3_SECRET_KEY:-}
-  FACE_ENGINE: ${FACE_ENGINE:-insightface}
-  INSIGHTFACE_DET_SIZE: ${INSIGHTFACE_DET_SIZE:-1280}
-  INSIGHTFACE_SELFIE_DET_SIZE: ${INSIGHTFACE_SELFIE_DET_SIZE:-640}
-  ONNX_THREADS: ${ONNX_THREADS:-0}
-  MATCH_THRESHOLD_HIGH: ${MATCH_THRESHOLD_HIGH:-0.55}
-  MATCH_THRESHOLD_LOW: ${MATCH_THRESHOLD_LOW:-0.40}
-  RETENTION_DAYS_AFTER_SEMESTER: ${RETENTION_DAYS_AFTER_SEMESTER:-30}
-  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
-  DISPLAY_TIMEZONE: ${DISPLAY_TIMEZONE:-Asia/Ho_Chi_Minh}
-  SCHEDULE_OPEN_EARLY_MINUTES: ${SCHEDULE_OPEN_EARLY_MINUTES:-30}
-  # Sign in with Google: empty client id = button hidden.
-  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-  STUDENT_EMAIL_DOMAIN: ${STUDENT_EMAIL_DOMAIN:-student.hcmute.edu.vn}
-  LECTURER_EMAIL_DOMAIN: ${LECTURER_EMAIL_DOMAIN:-hcmute.edu.vn}
-
+# The whole system: Next.js app, Postgres, face service. The app is published on localhost only;
+# Tailscale Funnel (infra/deploy-msi.sh) or Caddy (--profile caddy) gives it a public HTTPS address.
 services:
   postgres:
     image: pgvector/pgvector:pg16
+    restart: unless-stopped
     environment:
       POSTGRES_USER: attendance
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
       POSTGRES_DB: attendance
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
@@ -44,69 +14,56 @@ services:
       interval: 5s
       retries: 10
 
-  redis:
-    image: redis:7-alpine
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-
-  # api, migrate and worker share ONE image (attendance-api:local): `docker compose build api`
-  # updates all three. Separate images let migrate/worker run stale code after a deploy.
-  migrate:
-    build: { context: ., dockerfile: services/api/Dockerfile }
-    image: attendance-api:local
-    command: alembic upgrade head
-    environment: *api-env
-    depends_on:
-      postgres: { condition: service_healthy }
-
-  api:
-    build: { context: ., dockerfile: services/api/Dockerfile }
-    image: attendance-api:local
-    environment: *api-env
-    volumes: [models:/home/app/.insightface, photos:/srv/api/data]
-    depends_on:
-      migrate: { condition: service_completed_successfully }
-      redis: { condition: service_healthy }
+  face:
+    build: services/ai
+    restart: unless-stopped
+    environment:
+      FACE_ENGINE: ${FACE_ENGINE:-insightface}
+      INSIGHTFACE_DET_SIZE: ${INSIGHTFACE_DET_SIZE:-1280}
+      INSIGHTFACE_SELFIE_DET_SIZE: ${INSIGHTFACE_SELFIE_DET_SIZE:-640}
+      ONNX_THREADS: ${ONNX_THREADS:-0}
+    volumes: [models:/home/app/.insightface]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
-      interval: 15s
-
-  worker:
-    build: { context: ., dockerfile: services/api/Dockerfile }
-    image: attendance-api:local
-    command: python -m app.worker.run
-    # Without a worker no photo is ever processed: bring it back after a crash or reboot.
-    restart: unless-stopped
-    # Each worker handles one job at a time; more workers = more selfies/photos at once.
-    # Each loads the face model (~0.5-1 GB RAM); pair with ONNX_THREADS, see .env.example.
-    deploy:
-      replicas: ${WORKER_REPLICAS:-1}
-    environment: *api-env
-    volumes: [models:/home/app/.insightface, photos:/srv/api/data]
-    depends_on:
-      migrate: { condition: service_completed_successfully }
-      redis: { condition: service_healthy }
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10m # the first start downloads the model (~280 MB)
 
   web:
-    build: { context: apps/web }
+    build: apps/web
+    restart: unless-stopped
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
     environment:
-      API_INTERNAL_URL: http://api:8000
-    depends_on: [api]
+      DATABASE_URL: postgresql://attendance:${POSTGRES_PASSWORD}@postgres:5432/attendance
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      AUTH_SECRET: ${AUTH_SECRET:?set it in .env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      STUDENT_EMAIL_DOMAIN: ${STUDENT_EMAIL_DOMAIN:-student.hcmute.edu.vn}
+      LECTURER_EMAIL_DOMAIN: ${LECTURER_EMAIL_DOMAIN:-hcmute.edu.vn}
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/healthz"]
+      interval: 10s
+      retries: 6
 
+  # Only for a server with its own domain: docker compose --profile caddy up -d
   caddy:
+    profiles: [caddy]
     image: caddy:2
-    # On a server that already runs a web server on 80/443, set HTTP_BIND / HTTPS_BIND in .env
+    restart: unless-stopped
     ports: ["${HTTP_BIND:-80}:80", "${HTTPS_BIND:-443}:443"]
     environment:
       DOMAIN: ${DOMAIN:-localhost}
     volumes:
       - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddydata:/data
-    depends_on: [web, api]
+    depends_on: [web]
 
 volumes:
   pgdata:
-  photos:
   models:
   caddydata:

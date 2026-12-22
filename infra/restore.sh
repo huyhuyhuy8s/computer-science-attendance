@@ -51,12 +51,8 @@ load_into() {
 
 counts() {
   docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U attendance -d "$1" -At -F ' ' -c "
-    SELECT 'migration', version_num FROM alembic_version
+    SELECT 'migrations', count(*)::text FROM drizzle.__drizzle_migrations
     UNION ALL SELECT 'users', count(*)::text FROM users
-    UNION ALL SELECT 'classes', count(*)::text FROM classes
-    UNION ALL SELECT 'sessions', count(*)::text FROM sessions
-    UNION ALL SELECT 'attendance_records', count(*)::text FROM attendance_records
-    UNION ALL SELECT 'face_profiles', count(*)::text FROM face_profiles
     UNION ALL SELECT 'audit_logs', count(*)::text FROM audit_logs"
 }
 
@@ -88,9 +84,9 @@ trap 'psql_admin -d postgres -c "DROP DATABASE IF EXISTS '"$incoming"' WITH (FOR
 load_into "$incoming"
 
 # Then swap it in; nothing may write meanwhile.
-docker compose stop api worker
+docker compose stop web
 psql_admin -d postgres -c "DROP DATABASE attendance WITH (FORCE)" >/dev/null
 psql_admin -d postgres -c "ALTER DATABASE $incoming RENAME TO attendance" >/dev/null
-docker compose up -d api worker
+docker compose up -d web
 echo "Restored. Now at:"
 counts attendance | sed 's/^/  /'

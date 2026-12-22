@@ -14,9 +14,9 @@ File này là luật chung cho mọi người và mọi AI coding assistant (Cla
 
 ```
 attendance/
-  apps/web/          # Next.js + TypeScript (frontend); type API sinh từ OpenAPI ở src/generated/
-  services/api/      # FastAPI (REST, auth, nghiệp vụ)
-  services/ai/       # thư viện face_ai: interface FaceEngine, matching (worker chạy trong services/api)
+  apps/web/          # Next.js + TypeScript: giao diện, API, đăng nhập, nghiệp vụ, database (ADR 0010)
+  services/ai/       # dịch vụ khuôn mặt (Python): FaceEngine, matching, HTTP nội bộ ở face_ai/server.py
+  services/api/      # backend FastAPI CŨ: chỉ để đối chiếu khi chuyển sang Next.js, không chạy, không sửa
   infra/             # docker-compose, Dockerfile, Caddy, cấu hình deploy
   eval/              # script + manifest tập kiểm thử (KHÔNG chứa ảnh)
   docs/              # ADR (docs/adr/), sơ đồ, hướng dẫn
@@ -28,13 +28,13 @@ Không tạo thư mục cấp cao mới khi chưa có ADR.
 
 | Tầng | Công nghệ |
 | --- | --- |
-| Frontend | Next.js (App Router), TypeScript strict, Tailwind, shadcn/ui |
-| Backend | Python 3.11+, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2 |
+|Giao diện|Next.js (App Router), TypeScript strict, Tailwind, `@cone-labs/design` (màu chính cyan, mặc định nền sáng)|
+|Backend|Next.js (server component, server action, route handler), Drizzle, Better Auth, Zod|
+|Công cụ|Vite+ (`vp`): format, lint, type check, test|
 | AI | InsightFace (SCRFD + ArcFace), ONNX Runtime, OpenCV, NumPy |
-| Hàng đợi | Redis + RQ (hoặc Celery) |
 | CSDL | PostgreSQL 16 + pgvector |
 | Lưu ảnh | Volume Docker trên VPS (mặc định) hoặc S3 / Cloudflare R2, luôn private |
-| Hạ tầng | Docker Compose, Caddy (HTTPS), GitHub Actions |
+|Hạ tầng|Docker Compose trên máy MSI, Tailscale Funnel (HTTPS), GitHub Actions|
 
 Thêm thư viện mới: ghi lý do trong mô tả PR. Đổi một dòng trong bảng trên: cần ADR.
 
@@ -94,17 +94,17 @@ Dữ liệu khuôn mặt là dữ liệu cá nhân nhạy cảm (Luật Bảo v�
 - Tên biến, hàm, bảng, commit bằng tiếng Anh; text hiển thị cho người dùng bằng tiếng Việt (qua file i18n).
 - Giờ lưu UTC trong DB, hiển thị theo `Asia/Ho_Chi_Minh`.
 
-**Python (services/api, services/ai)**
-- Type hint bắt buộc; `ruff` (lint + format) và `mypy` phải sạch.
-- Pydantic schema cho mọi request/response; không trả model ORM ra ngoài.
-- Route handler (`app/api/`) mỏng: logic nghiệp vụ và truy cập DB ở `app/services/`, logic thuần không I/O ở `app/domain/`.
-- Đổi schema DB chỉ qua migration Alembic; không sửa tay DB.
-- Việc nặng (nhận diện, xuất báo cáo) chạy ở worker qua hàng đợi, không chạy trong request.
+**Python (services/ai)**
+- Chỉ xử lý ảnh khuôn mặt: không database, không nghiệp vụ, không lưu gì.
+- Type hint bắt buộc; `ruff` (lint + format) phải sạch.
 
 **TypeScript (apps/web)**
 - `strict: true`; không dùng `any` nếu không có comment lý do.
-- Gọi API qua `src/lib/api.ts`, dùng type sinh từ OpenAPI (`src/generated/api-types.ts`). Đổi API backend thì chạy `python -m app.export_openapi` rồi `npm run gen:api`.
-- Giao diện ưu tiên điện thoại (giảng viên chụp ảnh trên điện thoại).
+- Import bằng alias trong `tsconfig.json` (`@components/…`, `@lib/…`, `@server/…`, `@db/…`, `@app/…`); lint cấm `../`.
+- Nghiệp vụ và truy cập DB ở `src/server/`; logic thuần không I/O ở `src/lib/`; page và server action chỉ gọi vào đó.
+- Mọi page và server action bắt đầu bằng `requireRole(...)`.
+- Đổi schema: sửa `src/db/schema.ts` rồi `npm run db:generate`. Migration tự chạy khi server khởi động; không sửa migration đã merge.
+- Giao diện ưu tiên điện thoại (sinh viên điểm danh trên điện thoại).
 
 ## 8. Kiểm thử
 
@@ -122,15 +122,15 @@ Dữ liệu khuôn mặt là dữ liệu cá nhân nhạy cảm (Luật Bảo v�
 ## 10. Lệnh thường dùng
 
 ```bash
-docker compose up -d                      # chạy toàn bộ hệ thống local
-cd services/api && pytest                 # cần Postgres có pgvector, xem README
-cd services/ai && pytest
-ruff check services && ruff format --check services && (cd services/api && mypy app)
+bash infra/deploy-msi.sh                  # đưa bản hiện tại lên máy MSI và mở Tailscale Funnel
+docker compose up -d --build              # chạy toàn bộ hệ thống local (cần .env)
+cd apps/web && npm run check && npm test && npm run build   # test cần Postgres có pgvector, xem README
+cd apps/web && npm run fix                # tự format và sửa lỗi lint
+cd services/ai && pytest && ruff check .
 python eval/run.py --engine insightface   # đánh giá model trên tập kiểm thử
 python eval/synthetic.py                  # dựng tập kiểm thử tổng hợp (DigiFace-1M) khi chưa có ảnh thật
 python eval/class_month.py --out ../attendance-testdata/class60-month   # 1 lớp 60 SV, 1 tháng (tổng hợp)
 python eval/run_month.py --data ../attendance-testdata/class60-month    # chạy cả pipeline, ghi results/report.md
-cd apps/web && npm run lint && npm run typecheck && npm run build
 ```
 
 (Cập nhật mục này khi lệnh thật thay đổi.)

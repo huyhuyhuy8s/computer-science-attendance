@@ -1,0 +1,21 @@
+import { sql } from "drizzle-orm";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { afterEach, beforeAll } from "vite-plus/test";
+import { db } from "@db";
+
+Object.assign(process.env, {
+  // A database only for tests: every table is emptied after each one.
+  DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://postgres:postgres@localhost:5432/attendance_test",
+  APP_URL: "http://localhost:3000",
+  AUTH_SECRET: "test-secret-that-is-long-enough-to-pass",
+  GOOGLE_CLIENT_ID: "test-client",
+  GOOGLE_CLIENT_SECRET: "test-google-secret",
+  STUDENT_EMAIL_DOMAIN: "@Student.School.edu",
+  LECTURER_EMAIL_DOMAIN: "school.edu",
+});
+
+beforeAll(() => migrate(db(), { migrationsFolder: "drizzle" }));
+
+afterEach(async () => {
+  await db().execute(sql`truncate users, auth_verifications, audit_logs restart identity cascade`);
+});

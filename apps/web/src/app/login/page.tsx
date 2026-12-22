@@ -1,153 +1,61 @@
-"use client";
+import { Alert, AlertDescription } from "@cone-labs/design/alert";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Brand } from "@components/brand";
+import { GoogleButton } from "@components/google-button";
+import { schoolDomains } from "@lib/auth";
+import { currentUser, HOME } from "@lib/current-user";
+import { googleConfigured } from "@lib/env";
+import type { SignInError } from "@lib/school-accounts";
 
-import { useGSAP } from "@gsap/react";
-import gsap from "gsap";
-import { Loader2Icon } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ErrorAlert } from "@/components/app";
-import { Brand } from "@/components/Brand";
-import { LoginIllustration } from "@/components/LoginIllustration";
-import { GoogleButton } from "@/components/GoogleButton";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Skeleton } from "@/components/ui/skeleton";
-import { authProviders, loginWithGoogle } from "@/lib/api";
-import { takeGoogleError } from "@/lib/googleRedirect";
+export const metadata: Metadata = { title: "Đăng nhập" };
 
-gsap.registerPlugin(useGSAP);
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const user = await currentUser();
+  if (user) redirect(HOME[user.role]);
 
-/** Sign-in is Google only (ADR 0006), with the school account of the person's role (ADR 0007). */
-export default function LoginPage() {
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const router = useRouter();
-  const root = useRef<HTMLDivElement>(null);
-
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-      mm.add("(prefers-reduced-motion: no-preference)", () => {
-        // fromTo with explicit end values, never from(): from() ends at whatever the element shows
-        // when it starts. When the effect runs twice (StrictMode, or Next re-showing a kept page),
-        // the second run starts while the first one's revert is still being transitioned by CSS
-        // (the shadcn Button has `transition-all`), so from() "ended" the login button invisible.
-        // clearProps hands the styles back to CSS afterwards (hover, active:scale, disabled).
-        const shown = { autoAlpha: 1, x: 0, y: 0, rotate: 0, clearProps: "opacity,visibility,transform" };
-        const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
-        tl.fromTo("[data-hero] > *", { autoAlpha: 0, y: 20 }, { ...shown, duration: 0.6 }).fromTo(
-          "[data-form] > *",
-          { autoAlpha: 0, y: 14 },
-          { ...shown, duration: 0.5, stagger: 0.05 },
-          "<0.1",
-        );
-      });
-      return () => mm.revert();
-    },
-    { scope: root },
-  );
-
-  // undefined while loading; null when Google sign-in is not configured on the server.
-  const [googleClientId, setGoogleClientId] = useState<string | null | undefined>(undefined);
-  const [googleCodeFlow, setGoogleCodeFlow] = useState(false);
-  useEffect(() => {
-    authProviders()
-      .then((p) => {
-        setGoogleClientId(p.google_client_id ?? null);
-        setGoogleCodeFlow(!!p.google_code_flow);
-        // Back from Google (/google-callback): what went wrong, if anything.
-        const failed = takeGoogleError();
-        if (failed) setError(failed);
-      })
-      .catch(() => setGoogleClientId(null));
-  }, []);
-
-  const shake = () => {
-    if (root.current) gsap.fromTo("[data-form]", { x: -8 }, { x: 0, duration: 0.5, ease: "elastic.out(1, 0.3)" });
+  const { error } = await searchParams;
+  const domains = schoolDomains();
+  const messages: Record<SignInError | "access_denied", string> = {
+    not_a_school_account: `Hãy chọn tài khoản trường: @${domains.student} hoặc @${domains.lecturer}.`,
+    lecturer_not_added: "Email giảng viên này chưa được thêm vào hệ thống. Vui lòng liên hệ quản trị viên.",
+    account_locked: "Tài khoản này đã bị khoá. Vui lòng liên hệ quản trị viên.",
+    access_denied: "Bạn đã huỷ đăng nhập.",
   };
-
-  const onGoogle = useCallback(
-    async (credential: string) => {
-      setBusy(true);
-      setError(null);
-      try {
-        await loginWithGoogle(credential);
-        router.push("/");
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Đăng nhập Google thất bại");
-        shake();
-      } finally {
-        setBusy(false);
-      }
-    },
-    [router],
-  );
+  const message =
+    error && (messages[error as keyof typeof messages] ?? "Đăng nhập không thành công, vui lòng thử lại.");
 
   return (
-    <main ref={root} data-page="login" className="grid min-h-dvh bg-card lg:grid-cols-2">
-      {/* Brand panel (desktop): logo + illustration, no text */}
-      <section className="relative hidden overflow-hidden bg-primary text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
-        <div className="bg-grid-inverted absolute inset-0" />
-        <div className="pointer-events-none absolute -right-32 -bottom-40 size-[28rem] rounded-full bg-white/5" />
-        <div data-hero className="relative p-10 xl:p-14">
-          <Brand inverted />
+    <main className="grid min-h-dvh place-items-center px-5 py-10">
+      <div className="w-full max-w-sm space-y-8">
+        <Brand />
+        <div className="space-y-2">
+          <h1 className="text-32 font-semibold">Đăng nhập</h1>
+          <p className="text-muted-foreground">Dùng tài khoản Google do nhà trường cấp.</p>
         </div>
-        {/* Sits on the bottom edge: the lecturer's shoulders run out of the frame. */}
-        <div className="relative flex min-h-0 flex-1 items-end justify-center px-10 pt-2 xl:px-14">
-          <LoginIllustration />
-        </div>
-      </section>
-
-      {/* Form: one card on a dotted background */}
-      <section className="bg-dots flex flex-col bg-background">
-        {/* Brand bar (mobile) */}
-        <div className="bg-primary px-5 py-6 text-white lg:hidden">
-          <Brand inverted />
-        </div>
-        <div className="flex flex-1 items-start justify-center px-4 py-8 sm:px-8 sm:py-14 lg:items-center">
-          <div className="w-full max-w-[440px] rounded-[20px] border bg-card px-6 py-9 shadow-[0_12px_40px_-12px_rgb(0_37_63/0.18)] sm:px-10 sm:py-11">
-            <div data-form className="space-y-6">
-              <div className="flex flex-col items-center text-center">
-                <h2 className="text-[26px] leading-tight font-bold tracking-[-0.025em] text-foreground">Đăng nhập</h2>
-                <p className="mt-2 text-sm text-muted-foreground">Dùng tài khoản Google do nhà trường cấp</p>
-              </div>
-
-              {googleClientId === undefined ? (
-                <Skeleton className="h-12 w-full rounded-xl" />
-              ) : googleClientId ? (
-                <GoogleButton
-                  clientId={googleClientId}
-                  codeFlow={googleCodeFlow}
-                  onCredential={onGoogle}
-                  onError={(message) => {
-                    setError(message);
-                    shake();
-                  }}
-                />
-              ) : (
-                <Alert variant="destructive">
-                  <AlertDescription>Đăng nhập Google chưa được cấu hình. Vui lòng liên hệ quản trị viên.</AlertDescription>
-                </Alert>
-              )}
-
-              {busy && (
-                <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground" aria-live="polite">
-                  <Loader2Icon className="size-4 animate-spin" /> Đang đăng nhập…
-                </p>
-              )}
-              <ErrorAlert error={error} />
-
-              <ul className="space-y-1.5 rounded-xl bg-muted/50 px-4 py-3 text-[13px] leading-relaxed text-muted-foreground">
-                <li>
-                  <b className="font-semibold text-foreground">Sinh viên:</b> MSSV@student.hcmute.edu.vn
-                </li>
-                <li>
-                  <b className="font-semibold text-foreground">Giảng viên:</b> email @hcmute.edu.vn đã được quản trị viên thêm.
-                </li>
-              </ul>
-            </div>
+        {message && (
+          <Alert variant="destructive">
+            <AlertDescription>{message}</AlertDescription>
+          </Alert>
+        )}
+        {googleConfigured() ? (
+          <GoogleButton />
+        ) : (
+          <Alert>
+            <AlertDescription>Đăng nhập Google chưa được cấu hình trên máy chủ.</AlertDescription>
+          </Alert>
+        )}
+        <dl className="space-y-3 border-t pt-6 text-sm">
+          <div>
+            <dt className="font-medium">Sinh viên</dt>
+            <dd className="text-muted-foreground">MSSV@{domains.student}</dd>
           </div>
-        </div>
-      </section>
+          <div>
+            <dt className="font-medium">Giảng viên</dt>
+            <dd className="text-muted-foreground">Email @{domains.lecturer} đã được quản trị viên thêm</dd>
+          </div>
+        </dl>
+      </div>
     </main>
   );
 }

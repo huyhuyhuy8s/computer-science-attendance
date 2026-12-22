@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Rotate JWT_SECRET and/or POSTGRES_PASSWORD on the server. Run from the repo root on the VPS:
+# Rotate AUTH_SECRET and/or POSTGRES_PASSWORD on the server. Run from the repo root on the VPS:
 #   bash infra/rotate-secrets.sh          # both
-#   bash infra/rotate-secrets.sh --jwt    # only JWT_SECRET: everybody has to sign in again
+#   bash infra/rotate-secrets.sh --auth   # only AUTH_SECRET: everybody has to sign in again
 #   bash infra/rotate-secrets.sh --db     # only POSTGRES_PASSWORD
 # New values go into .env only and are never printed. The previous .env is kept as
 # .env.bak-<time> (mode 600); delete it once everything works.
@@ -9,13 +9,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 [ -f .env ] || { echo "Missing .env"; exit 1; }
-do_jwt=1
+do_auth=1
 do_db=1
 case "${1:-}" in
-  --jwt) do_db=0 ;;
-  --db) do_jwt=0 ;;
+  --auth) do_db=0 ;;
+  --db) do_auth=0 ;;
   "") ;;
-  *) echo "Usage: $0 [--jwt | --db]"; exit 2 ;;
+  *) echo "Usage: $0 [--auth | --db]"; exit 2 ;;
 esac
 
 # Hex only: safe inside .env, the database URL and SQL quotes.
@@ -53,18 +53,17 @@ if [ "$do_db" = 1 ]; then
   echo "POSTGRES_PASSWORD changed."
 fi
 
-if [ "$do_jwt" = 1 ]; then
-  set_var JWT_SECRET "$(random_hex 32)"
-  echo "JWT_SECRET changed: everybody has to sign in again."
+if [ "$do_auth" = 1 ]; then
+  set_var AUTH_SECRET "$(random_hex 32)"
+  echo "AUTH_SECRET changed: everybody has to sign in again."
 fi
 
 # Restart what reads them (the database keeps its data; its own variable only matters at init).
-docker compose up -d --force-recreate api worker
+docker compose up -d --force-recreate web
 
-echo -n "Waiting for the API"
+echo -n "Waiting for the app"
 for _ in $(seq 1 45); do
-  if docker compose exec -T api python -c \
-    "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')" >/dev/null 2>&1; then
+  if docker compose exec -T web wget -qO /dev/null http://127.0.0.1:3000/healthz 2>/dev/null; then
     echo " OK"
     echo "Done. Check the site, then delete $backup."
     exit 0
@@ -73,6 +72,6 @@ for _ in $(seq 1 45); do
   sleep 2
 done
 echo
-echo "The API did not come back. See: docker compose logs --tail 50 api"
+echo "The app did not come back. See: docker compose logs --tail 50 web"
 echo "The previous values are in $backup (the database already uses the new password)."
 exit 1
