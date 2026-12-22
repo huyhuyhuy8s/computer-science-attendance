@@ -1,5 +1,5 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
-import { and, eq, ne } from "drizzle-orm";
+import { and, count, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@db";
 import {
@@ -14,13 +14,13 @@ import {
 } from "@db/schema";
 import { locationVerdict } from "@lib/campus";
 import { env } from "@lib/env";
-import { bestSimilarity, matchFaces, poseMatches, similarity, type Turn } from "@lib/face";
+import { matchFaces, poseMatches, similarity, type Turn } from "@lib/face";
 import { MINUTE } from "@lib/time";
 import { MIN_FACE_QUALITY, thresholds } from "@lib/thresholds";
 import { UserError } from "@lib/user-error";
 import { audit } from "@server/audit";
 import { analyze, analyzeSelfie } from "@server/face-service";
-import { classmatesOf, embeddingsOf, faceScanOf } from "@server/faces";
+import { classmatesOf, templatesOf, faceScanOf } from "@server/faces";
 import { requireSession } from "@server/sessions";
 
 /* Which way to turn is chosen here, signed, and good for a few minutes, so a prepared photo of the
@@ -97,22 +97,22 @@ export async function checkIn(
   if (where === "off_campus") throw new UserError("Bạn đang ở ngoài trường. Hãy điểm danh khi đã đến lớp.");
   if (where === "uncertain") flags.push("location_uncertain");
 
-  const front = await analyzeSelfie(input.front);
-  const turned = await analyzeSelfie(input.turned);
+  const [front, turned] = await Promise.all([analyzeSelfie(input.front), analyzeSelfie(input.turned)]);
   const { high, low } = thresholds();
   if (!poseMatches("front", front, front.pitch) || !poseMatches(turn, turned, front.pitch))
     throw new UserError("Ảnh chưa đúng hướng, hãy quét lại");
   if (similarity(front.embedding, turned.embedding) < low)
     throw new UserError("Hai ảnh không giống cùng một người, hãy quét lại");
 
-  const known = await embeddingsOf([student.id, ...(await classmatesOf(student.id))], front.modelVersion);
+  const known = await templatesOf([student.id, ...(await classmatesOf(student.id))], front.modelVersion);
   const own = known.get(student.id);
   if (!own) throw new UserError("Bạn cần đăng ký khuôn mặt trước");
   known.delete(student.id);
-  const score = bestSimilarity(front.embedding, own);
+  const score = similarity(front.embedding, own);
   if (score < low) throw new UserError("Khuôn mặt không khớp với khuôn mặt đã đăng ký của bạn");
   if (score < high) flags.push("face_borderline");
-  if ([...known.values()].some((k) => bestSimilarity(front.embedding, k) >= high)) flags.push("resembles_classmate");
+  const otherScore = Math.max(-1, ...[...known.values()].map((k) => similarity(front.embedding, k)));
+  if (otherScore >= high) flags.push("resembles_classmate");
 
   return db().transaction(async (tx) => {
     // Locks the session: two students on one phone at the same moment still see each other.
@@ -145,6 +145,9 @@ export async function checkIn(
         flags,
         state: flags.length ? "flagged" : "accepted",
         deviceId: input.deviceId,
+        faceScore: score,
+        otherScore: known.size ? otherScore : null,
+        checkMs: Date.now() - at.getTime(),
       })
       .onConflictDoNothing()
       .returning();
@@ -196,7 +199,7 @@ export async function crossCheckPhotos(user: User, sessionId: string, photos: Bl
     const result = await analyze(photo, false);
     const usable = result.faces.filter((f) => f.quality >= MIN_FACE_QUALITY);
     faces += usable.length;
-    const gallery = await embeddingsOf(
+    const gallery = await templatesOf(
       roster.map((r) => r.id),
       result.model_version,
     );
@@ -255,4 +258,18 @@ export async function seenWithoutCheckIn(sessionId: string): Promise<Set<string>
     )
     .where(eq(photoSightings.sessionId, sessionId));
   return new Set(rows.filter((r) => !r.checkIn).map((r) => r.id));
+}
+
+/** Aggregates over every check-in, for the public evaluation page. Nothing until there are enough to hide anyone. */
+export async function liveScores(): Promise<{ count: number; median: number; p5: number; ms: number } | null> {
+  const [row] = await db()
+    .select({
+      count: count(checkIns.faceScore),
+      median: sql<number>`percentile_cont(0.5) within group (order by ${checkIns.faceScore})`,
+      p5: sql<number>`percentile_cont(0.05) within group (order by ${checkIns.faceScore})`,
+      ms: sql<number>`percentile_cont(0.5) within group (order by ${checkIns.checkMs})`,
+    })
+    .from(checkIns)
+    .where(isNotNull(checkIns.checkMs));
+  return row.count >= 30 ? row : null;
 }

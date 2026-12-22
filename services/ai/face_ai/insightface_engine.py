@@ -17,8 +17,9 @@ from face_ai.quality import face_quality, head_pose
 
 MODEL_NAME = os.environ.get("INSIGHTFACE_MODEL", "buffalo_l")
 DET_SIZE = int(os.environ.get("INSIGHTFACE_DET_SIZE", "1280"))
-# Selfies hold one large face: a small detector input finds it about 5x faster than DET_SIZE.
-SELFIE_DET_SIZE = int(os.environ.get("INSIGHTFACE_SELFIE_DET_SIZE", "640"))
+# Selfies hold one large face. 320 is as accurate as 640 and serves almost twice as many photos a
+# second (docs/evaluation).
+SELFIE_DET_SIZE = int(os.environ.get("INSIGHTFACE_SELFIE_DET_SIZE", "320"))
 # CPU threads per model run; 0 = ONNX Runtime's default (every core). With several workers on
 # one machine, give each a share of the cores instead of letting them all fight for every core.
 ONNX_THREADS = int(os.environ.get("ONNX_THREADS", "0"))

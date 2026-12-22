@@ -31,5 +31,10 @@ export const POST = studentUpload({ name: "check-in", perMinute: 10 }, async (st
   jar.set(DEVICE_COOKIE, deviceId, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 365 * 86_400 });
   const session = (await db().query.sessions.findFirst({ where: (s, { eq }) => eq(s.id, saved.sessionId) }))!;
   revalidatePath("/", "layout");
-  return Response.json({ status: attendanceStatus(session, { checkIn: saved }), flags: saved.flags, at: saved.at });
+  return Response.json({
+    status: attendanceStatus(session, { checkIn: saved }),
+    flags: saved.flags,
+    at: saved.at,
+    faceScore: saved.faceScore,
+  });
 });

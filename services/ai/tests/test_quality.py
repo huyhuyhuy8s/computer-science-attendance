@@ -20,3 +20,10 @@ def test_head_pose(nose: tuple[float, float], expected: tuple[float, float]) -> 
 def test_unusable_landmarks_mean_straight_ahead() -> None:
     assert head_pose(None) == (0.0, 0.5)
     assert head_pose(np.zeros((5, 2), dtype=np.float32)) == (0.0, 0.5)
+
+
+@pytest.mark.parametrize("tilt", [-30, 15, 30])
+def test_tilting_the_head_is_not_turning_it(tilt: float) -> None:
+    t = np.deg2rad(tilt)
+    turn = np.array([[np.cos(t), np.sin(t)], [-np.sin(t), np.cos(t)]], dtype=np.float32)
+    assert head_pose(face((71, 55)) @ turn) == pytest.approx((0.21, 0.55), abs=1e-3)

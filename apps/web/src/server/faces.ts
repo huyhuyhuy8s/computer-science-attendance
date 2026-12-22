@@ -11,7 +11,7 @@ import {
   type User,
   users,
 } from "@db/schema";
-import { bestSimilarity, poseMatches, SCAN_STEPS, type ScanStep, similarity } from "@lib/face";
+import { poseMatches, poseProgress, SCAN_STEPS, type ScanStep, similarity, template } from "@lib/face";
 import { thresholds } from "@lib/thresholds";
 import { UserError } from "@lib/user-error";
 import { audit } from "@server/audit";
@@ -49,16 +49,16 @@ export async function faceScanOf(studentId: string) {
   return db().query.faceScans.findFirst({ where: eq(faceScans.studentId, studentId) });
 }
 
-/** Embeddings by student, for one model. */
-export async function embeddingsOf(studentIds: string[], modelVersion: string): Promise<Map<string, number[][]>> {
-  const out = new Map<string, number[][]>();
-  if (!studentIds.length) return out;
+/** One template by student, for one model. */
+export async function templatesOf(studentIds: string[], modelVersion: string): Promise<Map<string, number[]>> {
+  if (!studentIds.length) return new Map();
   const rows = await db()
     .select()
     .from(faceEmbeddings)
     .where(and(inArray(faceEmbeddings.studentId, studentIds), eq(faceEmbeddings.modelVersion, modelVersion)));
-  for (const r of rows) out.set(r.studentId, [...(out.get(r.studentId) ?? []), r.embedding]);
-  return out;
+  return new Map(
+    [...Map.groupBy(rows, (r) => r.studentId)].map(([id, scans]) => [id, template(scans.map((s) => s.embedding))]),
+  );
 }
 
 export async function classmatesOf(studentId: string): Promise<string[]> {
@@ -74,14 +74,13 @@ export async function classmatesOf(studentId: string): Promise<string[]> {
 /** For the camera screen: is this frame good enough for the step? */
 export async function checkPose(step: ScanStep, image: Blob, frontPitch: number) {
   const face = await analyzeSelfie(image);
-  return { ok: poseMatches(step, face, frontPitch), pitch: face.pitch };
+  return { progress: poseProgress(step, face, frontPitch), pitch: face.pitch };
 }
 
 /** Everything the camera screen checked is checked again here, on the photos themselves. */
 export async function saveFaceScan(student: User, images: Record<ScanStep, Blob>): Promise<void> {
   if (!(await hasConsent(student.id))) throw new UserError("Bạn cần đồng ý trước khi quét khuôn mặt");
-  const faces: Awaited<ReturnType<typeof analyzeSelfie>>[] = [];
-  for (const step of SCAN_STEPS) faces.push(await analyzeSelfie(images[step]));
+  const faces = await Promise.all(SCAN_STEPS.map((step) => analyzeSelfie(images[step])));
   const [front] = faces;
   const { high, low } = thresholds();
   SCAN_STEPS.forEach((step, i) => {
@@ -89,9 +88,9 @@ export async function saveFaceScan(student: User, images: Record<ScanStep, Blob>
     if (similarity(front.embedding, faces[i].embedding) < low)
       throw new UserError("Các ảnh không giống cùng một người, hãy quét lại");
   });
-  const classmates = await embeddingsOf(await classmatesOf(student.id), front.modelVersion);
+  const classmates = await templatesOf(await classmatesOf(student.id), front.modelVersion);
   for (const known of classmates.values())
-    if (bestSimilarity(front.embedding, known) >= high)
+    if (similarity(front.embedding, known) >= high)
       throw new UserError("Khuôn mặt này đã được một bạn cùng lớp đăng ký. Hãy báo giảng viên nếu có nhầm lẫn.");
 
   const jpeg = Buffer.from(await images.front.arrayBuffer());

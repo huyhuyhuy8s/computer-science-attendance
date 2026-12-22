@@ -35,15 +35,15 @@ function Row({
   extra?: React.ReactNode;
 }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 py-4">
+    <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl bg-card p-4">
       {extra}
-      <div className="min-w-0 flex-1 basis-60 space-y-1">
+      <div className="min-w-0 flex-1 basis-56 space-y-1">
         <p className="font-medium">
           {student.name} <span className="font-normal text-muted-foreground tabular-nums">{student.studentCode}</span>
         </p>
-        <div className="space-y-1 text-sm text-muted-foreground">{detail}</div>
+        <div className="space-y-1 text-muted-foreground">{detail}</div>
       </div>
-      <div className="flex gap-2">{children}</div>
+      <div className="flex gap-2 *:min-h-11 *:px-4 max-sm:w-full max-sm:*:flex-1">{children}</div>
     </li>
   );
 }
@@ -64,11 +64,36 @@ export default async function ReviewPage() {
   return (
     <>
       <PageTitle title="Cần duyệt" />
-      {reviewCount(review) === 0 && <Nothing>Không có việc nào đang chờ.</Nothing>}
+      {reviewCount(review) > 0 && (
+        <nav aria-label="Loại việc" className="flex flex-wrap gap-2">
+          {[
+            ["unconfirmed", "Buổi trống", unconfirmed.length],
+            ["flagged", "Đáng ngờ", flagged.length],
+            ["leave", "Xin nghỉ", leave.length],
+            ["appeals", "Khiếu nại", appeals.length],
+            ["joins", "Vào lớp", joins.length],
+            ["scans", "Khuôn mặt", scans.length],
+          ].map(
+            ([id, label, count]) =>
+              Boolean(count) && (
+                <a
+                  key={id}
+                  href={`#${id}`}
+                  className="flex min-h-11 items-center gap-1.5 rounded-full border border-input px-4 text-sm hover:bg-accent"
+                >
+                  {label} <span className="font-semibold tabular-nums">{count}</span>
+                </a>
+              ),
+          )}
+        </nav>
+      )}
+      {reviewCount(review) === 0 && (
+        <Nothing>Không có việc nào đang chờ. Điểm danh đáng ngờ, đơn nghỉ và khiếu nại sẽ hiện ở đây.</Nothing>
+      )}
 
       {unconfirmed.length > 0 && (
-        <Section title="Buổi học không có ai điểm danh">
-          <ul className="divide-y border-y">
+        <Section id="unconfirmed" title="Buổi học không có ai điểm danh">
+          <ul className="divide-y rounded-2xl bg-card px-4">
             {unconfirmed.map(({ session, className }) => (
               <li key={session.id}>
                 <SessionLine session={session} rows={[]} title={`${className}, ${formatDay(session.startsAt)}`} />
@@ -79,8 +104,8 @@ export default async function ReviewPage() {
       )}
 
       {flagged.length > 0 && (
-        <Section title="Điểm danh đáng ngờ">
-          <ul className="divide-y border-y">
+        <Section id="flagged" title="Điểm danh đáng ngờ">
+          <ul className="space-y-3">
             {flagged.map(({ checkIn, session, className, student }) => (
               <Row
                 key={checkIn.id}
@@ -108,8 +133,8 @@ export default async function ReviewPage() {
       )}
 
       {leave.length > 0 && (
-        <Section title="Đơn xin nghỉ">
-          <ul className="divide-y border-y">
+        <Section id="leave" title="Đơn xin nghỉ">
+          <ul className="space-y-3">
             {leave.map(({ request, slot, exception, className, student }) => {
               const meeting = meetingOn(slot, request.onDate, exception ?? undefined);
               return (
@@ -146,8 +171,8 @@ export default async function ReviewPage() {
       )}
 
       {appeals.length > 0 && (
-        <Section title="Khiếu nại">
-          <ul className="divide-y border-y">
+        <Section id="appeals" title="Khiếu nại">
+          <ul className="space-y-3">
             {appeals.map(({ appeal, session, className, student, current }) => (
               <Row
                 key={appeal.id}
@@ -200,8 +225,8 @@ export default async function ReviewPage() {
       )}
 
       {joins.length > 0 && (
-        <Section title="Xin tham gia lớp">
-          <ul className="divide-y border-y">
+        <Section id="joins" title="Xin tham gia lớp">
+          <ul className="space-y-3">
             {joins.map(({ request, className, student }) => (
               <Row key={request.id} student={student} detail={<p>{className}</p>}>
                 <ActionButton variant="default" action={decideJoinAction.bind(null, request.id, true)}>
@@ -215,11 +240,11 @@ export default async function ReviewPage() {
       )}
 
       {scans.length > 0 && (
-        <Section title="Khuôn mặt mới quét">
+        <Section id="scans" title="Khuôn mặt mới quét">
           <p className="text-sm text-muted-foreground">
             Đối chiếu ảnh với sinh viên tại lớp. Ảnh bị xoá sau khi xác minh.
           </p>
-          <ul className="divide-y border-y">
+          <ul className="grid gap-3 lg:grid-cols-2">
             {scans.map(({ scan, student, hasPhoto }) => (
               <Row
                 key={student.id}
@@ -230,10 +255,10 @@ export default async function ReviewPage() {
                     <img
                       src={`/api/face/photo/${student.id}?v=${scan.scannedAt.getTime()}`}
                       alt={`Khuôn mặt ${student.name} đã quét`}
-                      width={72}
-                      height={96}
+                      width={120}
+                      height={160}
                       loading="lazy"
-                      className="h-24 w-18 rounded-md bg-muted object-cover"
+                      className="h-40 w-30 rounded-lg bg-muted object-cover outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
                     />
                   )
                 }

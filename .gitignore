@@ -6,7 +6,6 @@
 # Dữ liệu sinh trắc học / ảnh thật: KHÔNG BAO GIỜ commit
 data/
 uploads/
-eval/images/
 *.npy
 *.npz
 *.pkl
@@ -31,7 +30,6 @@ dist/
 .DS_Store
 .idea/
 .vscode/
-eval/manifest.json
 *.tsbuildinfo
 next-env.d.ts
 *.egg-info/
@@ -42,4 +40,3 @@ backups/
 *.tar.gz
 *.zip
 _to_delete/
-eval/rounds.json

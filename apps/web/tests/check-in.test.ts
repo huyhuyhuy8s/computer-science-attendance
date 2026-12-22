@@ -25,11 +25,11 @@ import { addSlot, changeMeeting, meetingsBetween } from "@server/timetable";
 /* The face service is replaced by one that reads the "photo" as text: "who:pose who:pose ...".
  * Each person is one axis; "an~binh" is a face between two people. Everything else is real. */
 
-const PEOPLE = ["an", "binh", "chi", "stranger"];
+const PEOPLE = ["an", "binh", "chi", "stranger", "dung", "em"];
 const POSE: Record<ScanStep, [number, number]> = {
   front: [0, 0.57],
-  left: [0.2, 0.55],
-  right: [-0.2, 0.55],
+  left: [0.3, 0.55],
+  right: [-0.3, 0.55],
   up: [0, 0.44],
   down: [0, 0.68],
 };
@@ -164,7 +164,9 @@ test("a student outside the class can't check in", async () => {
 test("suspicious check-ins wait for the lecturer", async () => {
   await scan(an, "an");
   const session = await openSessionNow(teacher, cls.id);
-  const saved = await goCheckIn(an, session.id, "an~stranger~chi~binh", { position: { ...HERE, accuracy: 900 } });
+  const saved = await goCheckIn(an, session.id, "an~stranger~chi~binh~dung~em", {
+    position: { ...HERE, accuracy: 900 },
+  });
   expect(saved).toMatchObject({ state: "flagged", flags: ["location_uncertain", "face_borderline"] });
   expect(await statusOf(session.id, an)).toBe("flagged");
   await expect(decideCheckIn(other, saved.id, true)).rejects.toThrow();

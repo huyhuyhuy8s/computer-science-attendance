@@ -15,6 +15,13 @@
       "when": 1797941567310,
       "tag": "0001_classes_and_check_in",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797943286628,
+      "tag": "0002_check_in_scores",
+      "breakpoints": true
     }
   ]
 }

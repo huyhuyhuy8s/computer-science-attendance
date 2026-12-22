@@ -1,23 +1,29 @@
 "use client";
 
 import { Alert, AlertDescription } from "@cone-labs/design/alert";
+import { ArrowDownIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, CheckIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { captureFrame, upload, useFrontCamera } from "@lib/camera";
 import type { ScanStep } from "@lib/face";
 
-const PROMPT: Record<ScanStep, string> = {
-  front: "Nhìn thẳng vào camera",
-  left: "Quay mặt từ từ sang trái",
-  right: "Quay mặt từ từ sang phải",
-  up: "Ngẩng mặt lên một chút",
-  down: "Cúi mặt xuống một chút",
+// The preview is mirrored, so turning to your own left moves the face to the left of the screen.
+const PROMPT: Record<ScanStep, { text: string; Icon?: typeof ArrowUpIcon; place: string }> = {
+  front: { text: "Nhìn thẳng vào camera", place: "" },
+  left: { text: "Quay mặt sang trái", Icon: ArrowLeftIcon, place: "left-0 top-1/2 -translate-y-1/2" },
+  right: { text: "Quay mặt sang phải", Icon: ArrowRightIcon, place: "right-0 top-1/2 -translate-y-1/2" },
+  up: { text: "Ngẩng mặt lên", Icon: ArrowUpIcon, place: "top-0 left-1/2 -translate-x-1/2" },
+  down: { text: "Cúi mặt xuống", Icon: ArrowDownIcon, place: "bottom-0 left-1/2 -translate-x-1/2" },
 };
+
+/** The oval, drawn from the top clockwise so progress starts there. */
+const RING = "M50 2 A48 63 0 0 1 50 128 A48 63 0 0 1 50 2";
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Walks through the steps by itself: takes a frame, asks the server whether the pose is right, and
- * moves on when it is. One request at a time, so a slow server slows the loop instead of piling up.
+ * Walks through the steps by itself: takes a frame, asks the server how far the head has turned, and
+ * moves on when it is far enough. One request at a time, so a slow server slows the loop instead of
+ * piling up.
  */
 export function FaceCapture({
   steps,
@@ -28,6 +34,7 @@ export function FaceCapture({
 }) {
   const { video, ready, error } = useFrontCamera(true);
   const [index, setIndex] = useState(0);
+  const [progress, setProgress] = useState(0);
   const [hint, setHint] = useState<string | null>(null);
   const done = useRef(onDone);
   useEffect(() => {
@@ -42,6 +49,7 @@ export function FaceCapture({
       let frontPitch = 0;
       for (const [i, step] of steps.entries()) {
         setIndex(i);
+        setProgress(0);
         setHint(null);
         await pause(700); // time to read the instruction and move
         while (!stopped) {
@@ -51,19 +59,21 @@ export function FaceCapture({
             continue;
           }
           try {
-            const { ok, pitch } = await upload<{ ok: boolean; pitch: number }>("/api/face/pose", {
+            const pose = await upload<{ progress: number; pitch: number }>("/api/face/pose", {
               step,
               image,
               frontPitch: String(frontPitch),
             });
-            if (ok) {
+            setProgress(Math.min(1, Math.max(0, pose.progress)));
+            setHint(null);
+            if (pose.progress >= 1) {
               photos[step] = image;
-              if (step === "front") frontPitch = pitch;
+              if (step === "front") frontPitch = pose.pitch;
               navigator.vibrate?.(40);
               break;
             }
-            setHint(null);
           } catch (e) {
+            setProgress(0);
             setHint((e as Error).message);
             await pause(800);
           }
@@ -87,23 +97,45 @@ export function FaceCapture({
       </Alert>
     );
   const step = steps[index];
+  const prompt = step && PROMPT[step];
+  const Arrow = prompt?.Icon;
   return (
-    <div className="mx-auto w-full max-w-sm space-y-5 text-center">
-      <div className="relative mx-auto aspect-[3/4] w-full max-w-72 overflow-hidden rounded-[50%] bg-muted ring-4 ring-primary">
-        <video ref={video} muted playsInline className="size-full -scale-x-100 object-cover" />
+    <div className="mx-auto w-full max-w-sm text-center">
+      <div className="relative mx-auto w-full max-w-68 px-7 py-7">
+        <div className="relative aspect-[3/4] overflow-hidden rounded-[50%] bg-black">
+          <video ref={video} muted playsInline className="size-full -scale-x-100 object-cover" />
+        </div>
+        <svg viewBox="0 0 100 130" className="absolute inset-3.5 size-[calc(100%-1.75rem)]" aria-hidden>
+          <path d={RING} fill="none" strokeWidth="3" className="stroke-stage-line" />
+          <path
+            d={RING}
+            fill="none"
+            strokeWidth="3"
+            pathLength={100}
+            strokeDasharray={`${ready ? ((index + (step ? progress : 0)) / steps.length) * 100 : 0} 100`}
+            className="stroke-signal transition-[stroke-dasharray] duration-200 ease-out"
+          />
+        </svg>
+        {ready && Arrow && (
+          <span
+            className={`absolute grid size-12 place-items-center rounded-full bg-signal text-signal-foreground ${prompt.place}`}
+          >
+            <Arrow className="size-7" strokeWidth={2.5} aria-hidden />
+          </span>
+        )}
+        {ready && !step && (
+          <span className="absolute inset-0 m-auto grid size-20 place-items-center rounded-full bg-signal text-signal-foreground">
+            <CheckIcon className="size-11" strokeWidth={2.5} aria-hidden />
+          </span>
+        )}
       </div>
-      <div className="space-y-1" aria-live="polite">
-        <p className="text-xl font-semibold">{!ready ? "Đang mở camera…" : step ? PROMPT[step] : "Đang kiểm tra…"}</p>
-        <p className="min-h-10 text-sm text-muted-foreground">{hint ?? "Giữ khuôn mặt trong khung, đủ ánh sáng"}</p>
+      <div className="mt-2 space-y-1" aria-live="polite">
+        <p className="text-2xl font-semibold">{!ready ? "Đang mở camera…" : (prompt?.text ?? "Đang kiểm tra…")}</p>
+        <p className="min-h-12 text-stage-muted">{hint ?? (step ? "Giữ khuôn mặt trong khung" : "Mất vài giây")}</p>
       </div>
-      <ol
-        className="flex justify-center gap-2"
-        aria-label={`Bước ${Math.min(index + 1, steps.length)} trên ${steps.length}`}
-      >
-        {steps.map((s, i) => (
-          <li key={s} className={`h-1.5 w-8 rounded-full ${i < index ? "bg-primary" : "bg-border"}`} />
-        ))}
-      </ol>
+      <p className="text-sm text-stage-muted tabular-nums">
+        Bước {Math.min(index + 1, steps.length)} trên {steps.length}
+      </p>
     </div>
   );
 }

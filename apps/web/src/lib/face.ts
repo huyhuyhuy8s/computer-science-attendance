@@ -13,23 +13,29 @@ export const SCAN_STEPS = ["front", "left", "right", "up", "down"] as const;
 export type ScanStep = (typeof SCAN_STEPS)[number];
 export type Turn = Extract<ScanStep, "left" | "right">;
 
-const TURNED = 0.14;
+/** About 23 degrees. A smaller turn can be faked by tilting a printed photo (docs/evaluation). */
+const TURNED = 0.25;
 
-/** up and down are judged against the same person looking straight ahead. */
-export function poseMatches(step: ScanStep, face: Pick<Face, "yaw" | "pitch">, frontPitch: number): boolean {
+/**
+ * How far the face is into the pose, 1 or more when it is there. up and down are judged against the
+ * same person looking straight ahead.
+ */
+export function poseProgress(step: ScanStep, face: Pick<Face, "yaw" | "pitch">, frontPitch: number): number {
   switch (step) {
     case "front":
-      return Math.abs(face.yaw) < 0.1;
+      return 0.1 / Math.max(0.01, Math.abs(face.yaw));
     case "left":
-      return face.yaw > TURNED;
+      return face.yaw / TURNED;
     case "right":
-      return face.yaw < -TURNED;
+      return -face.yaw / TURNED;
     case "up":
-      return face.pitch < frontPitch - 0.07;
+      return (frontPitch - face.pitch) / 0.07;
     case "down":
-      return face.pitch > frontPitch + 0.06;
+      return (face.pitch - frontPitch) / 0.06;
   }
 }
+
+export const poseMatches = (...pose: Parameters<typeof poseProgress>): boolean => poseProgress(...pose) >= 1;
 
 /** Embeddings are normalised, so this is the cosine similarity. */
 export function similarity(a: number[], b: number[]): number {
@@ -38,8 +44,15 @@ export function similarity(a: number[], b: number[]): number {
   return sum;
 }
 
-export function bestSimilarity(face: number[], known: number[][]): number {
-  return known.reduce((best, k) => Math.max(best, similarity(face, k)), -1);
+/**
+ * One embedding for all of a person's photos: their mean, normalised again. On Vietnamese faces it
+ * sends a third fewer honest students to review than taking the best single match, at the same
+ * false match rate (docs/evaluation).
+ */
+export function template(known: number[][]): number[] {
+  const mean = known[0].map((_, i) => known.reduce((sum, k) => sum + k[i], 0));
+  const length = Math.hypot(...mean);
+  return mean.map((v) => v / length);
 }
 
 const area = ({ bbox: [x1, y1, x2, y2] }: Pick<Face, "bbox">) => (x2 - x1) * (y2 - y1);
@@ -52,13 +65,9 @@ export function selfieFace(faces: Face[]): Face | "none" | "several" {
 }
 
 /** Who appears in one photo: best scores first, each face and each student used once. */
-export function matchFaces(
-  faces: number[][],
-  gallery: Map<string, number[][]>,
-  threshold: number,
-): Map<string, number> {
+export function matchFaces(faces: number[][], gallery: Map<string, number[]>, threshold: number): Map<string, number> {
   const pairs = faces
-    .flatMap((face, i) => [...gallery].map(([id, known]) => ({ i, id, score: bestSimilarity(face, known) })))
+    .flatMap((face, i) => [...gallery].map(([id, known]) => ({ i, id, score: similarity(face, known) })))
     .filter((p) => p.score >= threshold)
     .toSorted((a, b) => b.score - a.score);
   const usedFaces = new Set<number>();

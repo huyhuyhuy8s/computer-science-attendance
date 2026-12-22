@@ -57,7 +57,7 @@ export function ActionForm({
           </Alert>
         )}
       </div>
-      <Button type="submit" variant={variant} loading={pending} className="w-full sm:w-auto">
+      <Button type="submit" size="lg" variant={variant} loading={pending} className="w-full sm:w-auto">
         {submit}
       </Button>
     </form>
@@ -75,7 +75,7 @@ export function ActionButton({ action, confirm: question, ...props }: ActionButt
   return (
     <Button
       type="button"
-      size="sm"
+      size="lg"
       variant="outline"
       {...props}
       loading={pending}
@@ -106,7 +106,7 @@ export function FormDialog({
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button type="button" size="sm" variant="outline" {...triggerProps} />}>
+      <DialogTrigger render={<Button type="button" size="lg" variant="outline" {...triggerProps} />}>
         {label}
       </DialogTrigger>
       <DialogPopup>

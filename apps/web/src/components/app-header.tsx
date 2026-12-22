@@ -12,6 +12,7 @@ import { ThemeSwitcher, type ThemeSwitcherValue } from "@cone-labs/design/theme-
 import {
   BookOpenIcon,
   CalendarOffIcon,
+  ChartLineIcon,
   CircleUserRoundIcon,
   HistoryIcon,
   HouseIcon,
@@ -34,13 +35,16 @@ const NAV: Record<Role, { href: string; label: string; Icon: typeof HouseIcon }[
   admin: [{ href: "/admin", label: "Tài khoản", Icon: UsersIcon }, CLASSES, REVIEW],
   lecturer: [CLASSES, REVIEW],
   student: [
-    { href: "/student", label: "Trang chính", Icon: HouseIcon },
+    { href: "/student", label: "Hôm nay", Icon: HouseIcon },
     { href: "/student/history", label: "Lịch sử", Icon: HistoryIcon },
     { href: "/student/leave", label: "Xin nghỉ", Icon: CalendarOffIcon },
-    { href: "/student/join", label: "Lớp học", Icon: BookOpenIcon },
-    { href: "/student/face", label: "Khuôn mặt", Icon: ScanFaceIcon },
   ],
 };
+/** Set up once, then rarely needed. */
+const ACCOUNT_LINKS = [
+  { href: "/student/face", label: "Khuôn mặt của bạn", Icon: ScanFaceIcon },
+  { href: "/student/join", label: "Lớp học", Icon: BookOpenIcon },
+];
 
 type Props = { user: { name: string; email: string; role: Role }; waiting: number };
 
@@ -69,8 +73,14 @@ export function AppHeader({ user, waiting }: Props) {
 
   return (
     <>
+      <a
+        href="#main"
+        className="sr-only z-30 rounded-lg bg-primary px-4 py-3 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Đến nội dung chính
+      </a>
       <header className="sticky top-0 z-20 border-b bg-background">
-        <div className="mx-auto flex h-16 max-w-5xl items-center gap-4 px-4 sm:gap-8 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:gap-8 sm:px-6">
           <Link href={nav[0].href} aria-label="Điểm danh HCMUTE, về trang chính">
             <Brand />
           </Link>
@@ -80,7 +90,7 @@ export function AppHeader({ user, waiting }: Props) {
                 key={href}
                 href={href}
                 aria-current={active === href ? "page" : undefined}
-                className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm text-muted-foreground hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground"
+                className="flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-muted-foreground hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground"
               >
                 {label}
                 {badge(href)}
@@ -100,12 +110,22 @@ export function AppHeader({ user, waiting }: Props) {
                 <p className="text-sm text-muted-foreground">{ROLE_LABEL[user.role]}</p>
               </div>
               <DropdownMenuSeparator />
+              {user.role === "student" &&
+                ACCOUNT_LINKS.map(({ href, label, Icon }) => (
+                  <DropdownMenuItem key={href} className="min-h-11 pl-2" render={<Link href={href} />}>
+                    <Icon /> {label}
+                  </DropdownMenuItem>
+                ))}
+              <DropdownMenuItem className="min-h-11 pl-2" render={<Link href="/evaluation" />}>
+                <ChartLineIcon /> Đánh giá kỹ thuật
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
               <div className="flex items-center justify-between gap-3 px-2 py-1.5 text-sm">
                 Giao diện
                 <ThemeSwitcher aria-label="Giao diện" value={theme as ThemeSwitcherValue} onChange={setTheme} />
               </div>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="pl-2" onClick={() => void signOut()}>
+              <DropdownMenuItem className="min-h-11 pl-2" onClick={() => void signOut()}>
                 <LogOutIcon /> Đăng xuất
               </DropdownMenuItem>
             </DropdownMenuContent>

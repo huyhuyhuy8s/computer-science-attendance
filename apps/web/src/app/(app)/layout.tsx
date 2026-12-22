@@ -10,7 +10,9 @@ export default async function AppLayout({ children }: Readonly<{ children: React
   return (
     <>
       <AppHeader user={{ name, email, role }} waiting={waiting} />
-      <main className="mx-auto w-full max-w-5xl space-y-8 px-4 py-6 max-md:pb-28 sm:px-6 sm:py-10">{children}</main>
+      <main id="main" className="mx-auto w-full max-w-6xl space-y-8 px-4 py-6 max-md:pb-28 sm:px-6 sm:py-10">
+        {children}
+      </main>
     </>
   );
 }

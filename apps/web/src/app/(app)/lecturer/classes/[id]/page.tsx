@@ -12,12 +12,11 @@ import {
   changeMeetingAction,
   openSessionAction,
   removeSlotAction,
-  removeStudentAction,
   updateSettingsAction,
 } from "@app/(app)/lecturer/actions";
 import { ActionButton, ActionForm, FormDialog } from "@components/action-form";
 import { Nothing, PageTitle, Section } from "@components/section";
-import { SessionLine } from "@components/session-line";
+import { Register } from "@components/register";
 import type { Class, Session } from "@db/schema";
 import { attendanceRate, countStatuses } from "@lib/attendance";
 import { requireRole } from "@lib/current-user";
@@ -38,10 +37,13 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
   const rows = await attendance(sessions);
   return (
     <>
-      <PageTitle title={cls.name} detail={`${cls.courseCode} · ${cls.semester} · đến ${formatDate(cls.semesterEnd)}`}>
+      <PageTitle
+        title={cls.name}
+        detail={`${cls.courseCode}, ${cls.semester}, kết thúc ${formatDate(cls.semesterEnd)}`}
+      >
         <Button
           variant="outline"
-          size="sm"
+          size="lg"
           nativeButton={false}
           render={<a href={`/lecturer/classes/${cls.id}/report`} download />}
         >
@@ -49,6 +51,7 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
         </Button>
         <ActionButton
           variant="default"
+          size="lg"
           action={openSessionAction.bind(null, cls.id)}
           confirm="Mở điểm danh ngay bây giờ cho lớp này? Dùng cho buổi học ngoài lịch."
         >
@@ -57,25 +60,11 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
       </PageTitle>
       <Tabs defaultValue="sessions">
         <TabsList>
-          <TabsTrigger value="sessions">Buổi học</TabsTrigger>
-          <TabsTrigger value="students">Sinh viên</TabsTrigger>
+          <TabsTrigger value="sessions">Sổ điểm danh</TabsTrigger>
           <TabsTrigger value="timetable">Lịch</TabsTrigger>
           <TabsTrigger value="settings">Cài đặt</TabsTrigger>
         </TabsList>
         <TabsContent value="sessions" className="pt-6">
-          {sessions.length ? (
-            <ul className="divide-y border-y">
-              {sessions.map((s) => (
-                <li key={s.id}>
-                  <SessionLine session={s} rows={rows.get(s.id) ?? []} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Nothing>Chưa có buổi nào. Buổi học tự mở theo lịch của lớp.</Nothing>
-          )}
-        </TabsContent>
-        <TabsContent value="students" className="pt-6">
           <Students cls={cls} sessions={sessions} rows={rows} />
         </TabsContent>
         <TabsContent value="timetable" className="space-y-8 pt-6">
@@ -139,15 +128,22 @@ async function Students({
 }) {
   const roster = await rosterOf(cls.id);
   const scans = await scanStates(roster.map((s) => s.id));
+  const unscanned = roster.filter((s) => !scans.has(s.id)).length;
   const held = sessions.filter((s) => s.state === "closed").flatMap((s) => rows.get(s.id) ?? []);
   const statuses = Map.groupBy(held, (r) => r.student.id);
-  const face = (id: string) => (scans.has(id) ? (scans.get(id) ? "Đã xác minh" : "Chưa xác minh") : "Chưa quét mặt");
+  const cells = new Map(
+    sessions.map((s) => [s.id, new Map((rows.get(s.id) ?? []).map((r) => [r.student.id, r.status]))]),
+  );
   return (
-    <Section
-      title={`${roster.length} sinh viên`}
-      action={
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p>
+          <span className="font-semibold">{roster.length} sinh viên</span>
+          {unscanned > 0 && <span className="text-muted-foreground">, {unscanned} chưa đăng ký khuôn mặt</span>}
+        </p>
         <FormDialog
           label="Thêm sinh viên"
+          triggerProps={{ size: "lg" }}
           title="Thêm sinh viên"
           description="Dán danh sách hoặc chọn file Excel. Ai đã có trong lớp thì được bỏ qua."
           submit="Thêm vào lớp"
@@ -167,35 +163,33 @@ async function Students({
             <Input id="file" name="file" type="file" accept=".xls,.xlsx" />
           </Field>
         </FormDialog>
-      }
-    >
-      {!roster.length && <Nothing>Lớp chưa có sinh viên.</Nothing>}
-      <ul className="divide-y border-y empty:hidden">
-        {roster.map((s) => {
-          const mine = (statuses.get(s.id) ?? []).map((r) => r.status);
-          const rate = attendanceRate(mine);
-          return (
-            <li key={s.id} className="flex items-center justify-between gap-3 py-3">
-              <div className="min-w-0">
-                <p className="font-medium">{s.name}</p>
-                <p className="text-sm text-muted-foreground">
-                  <span className="tabular-nums">{s.studentCode}</span> · {face(s.id)}
-                  {rate !== null && ` · Chuyên cần ${Math.round(rate * 100)}%, vắng ${countStatuses(mine).absent}`}
-                </p>
-              </div>
-              <ActionButton
-                variant="ghost"
-                aria-label={`Xoá ${s.name} khỏi lớp`}
-                action={removeStudentAction.bind(null, cls.id, s.id)}
-                confirm={`Xoá ${s.name} khỏi lớp? Kết quả điểm danh của bạn này sẽ không còn hiện trong lớp.`}
-              >
-                Xoá
-              </ActionButton>
-            </li>
-          );
-        })}
-      </ul>
-    </Section>
+      </div>
+      {roster.length ? (
+        <Register
+          classId={cls.id}
+          sessions={sessions.map(({ id, startsAt, state }) => ({
+            id,
+            startsAt,
+            state,
+            rate: attendanceRate((rows.get(id) ?? []).map((r) => r.status)),
+          }))}
+          students={roster.map((s) => {
+            const mine = (statuses.get(s.id) ?? []).map((r) => r.status);
+            return {
+              id: s.id,
+              name: s.name,
+              code: s.studentCode ?? "",
+              face: scans.has(s.id) ? (scans.get(s.id) ? "verified" : "scanned") : "none",
+              rate: attendanceRate(mine),
+              absent: countStatuses(mine).absent,
+              cells: sessions.map((x) => cells.get(x.id)!.get(s.id) ?? null),
+            };
+          })}
+        />
+      ) : (
+        <Nothing>Lớp chưa có sinh viên. Thêm danh sách để bắt đầu.</Nothing>
+      )}
+    </div>
   );
 }
 

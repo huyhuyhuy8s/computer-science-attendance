@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { CheckInFlow } from "@components/check-in-flow";
-import { Nothing, PageTitle } from "@components/section";
+import { Stage } from "@components/stage";
 import { requireRole } from "@lib/current-user";
 import { isPhone } from "@lib/device";
 import { formatClock } from "@lib/time";
@@ -18,9 +18,20 @@ export default async function CheckInPage({ params }: { params: Promise<{ id: st
   if (current?.session.id !== id) redirect("/student");
   const phone = isPhone((await headers()).get("user-agent"));
   return (
-    <div className="mx-auto max-w-sm space-y-6">
-      <PageTitle title="Điểm danh" detail={`${current.cls.name}, ${formatClock(current.session.startsAt)}`} />
-      {phone ? <CheckInFlow sessionId={id} /> : <Nothing>Hãy mở trang này trên điện thoại để điểm danh.</Nothing>}
-    </div>
+    <Stage className="max-sm:min-h-[calc(100dvh-8.5rem)]">
+      <div className="mx-auto max-w-sm space-y-8">
+        <div>
+          <h1 className="text-2xl font-semibold text-balance">{current.cls.name}</h1>
+          <p className="text-stage-muted">
+            Điểm danh buổi {formatClock(current.session.startsAt)}, đóng lúc {formatClock(current.session.closesAt)}
+          </p>
+        </div>
+        {phone ? (
+          <CheckInFlow sessionId={id} />
+        ) : (
+          <p className="text-lg">Hãy mở trang này trên điện thoại để điểm danh.</p>
+        )}
+      </div>
+    </Stage>
   );
 }

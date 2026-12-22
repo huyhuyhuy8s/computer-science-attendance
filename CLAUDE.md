@@ -16,7 +16,7 @@ attendance/
   apps/web/          # Next.js + TypeScript: giao diện, API, đăng nhập, nghiệp vụ, database (ADR 0010)
   services/ai/       # dịch vụ khuôn mặt (Python): FaceEngine, matching, HTTP nội bộ ở face_ai/server.py
   infra/             # docker-compose, Dockerfile, Caddy, cấu hình deploy
-  eval/              # script + manifest tập kiểm thử (KHÔNG chứa ảnh)
+  eval/              # script đánh giá (KHÔNG chứa ảnh); kết quả ở docs/evaluation/
   docs/              # ADR (docs/adr/), sơ đồ, hướng dẫn
 ```
 
@@ -54,7 +54,7 @@ Thêm thư viện mới: ghi lý do trong mô tả PR. Đổi một dòng trong 
 - Điểm danh so khuôn mặt **1-1 với chính tài khoản đó** và được ghi nhận ngay nếu không có gì đáng ngờ (ADR 0008).
 - Đáng ngờ thì gắn cờ, **không bao giờ tự đánh vắng**: vị trí không rõ, khớp một phần, giống bạn cùng lớp, chung điện thoại, không thấy trong ảnh lớp.
 - Chỉ so với sinh viên cùng lớp, không tìm trên toàn trường.
-- Hai ngưỡng `MATCH_THRESHOLD_HIGH` / `LOW` đọc từ cấu hình, chọn bằng tập kiểm thử. Ưu tiên bỏ sót hơn nhận nhầm.
+- Hai ngưỡng `MATCH_THRESHOLD_HIGH` / `LOW` đọc từ cấu hình, chọn bằng thực nghiệm (ADR 0011). So với trung bình 5 ảnh đăng ký. Ưu tiên bỏ sót hơn nhận nhầm.
 - Server kiểm tra lại mọi thứ trên chính các ảnh gửi lên; không tin kết quả từ trình duyệt.
 - Mọi embedding lưu kèm `model_version`; không so embedding của hai model khác nhau.
 - Chỉ `services/ai` được import InsightFace/ONNX. PR đổi cách tìm hoặc nhận diện mặt phải chạy `eval/` và dán số liệu; không merge nếu tỉ lệ nhận nhầm tăng.
@@ -114,8 +114,8 @@ docker compose up -d --build              # chạy toàn bộ hệ thống local
 cd apps/web && npm run check && npm test && npm run build   # test cần Postgres có pgvector, xem README
 cd apps/web && npm run fix                # tự format và sửa lỗi lint
 cd services/ai && pytest && ruff check .
-python eval/run.py --engine insightface   # đánh giá model trên tập kiểm thử
-python eval/synthetic.py                  # dựng tập kiểm thử tổng hợp (DigiFace-1M) khi chưa có ảnh thật
+# Đánh giá model: xem eval/README.md
+DATABASE_URL=... node apps/web/scripts/demo-data.mjs <email giảng viên>   # lớp mẫu 59 sinh viên bịa
 ```
 
 (Cập nhật mục này khi lệnh thật thay đổi.)

@@ -1,5 +1,6 @@
 import { Alert, AlertDescription } from "@cone-labs/design/alert";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Brand } from "@components/brand";
 import { GoogleButton } from "@components/google-button";
@@ -26,36 +27,56 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     error && (messages[error as keyof typeof messages] ?? "Đăng nhập không thành công, vui lòng thử lại.");
 
   return (
-    <main className="grid min-h-dvh place-items-center px-5 py-10">
-      <div className="w-full max-w-sm space-y-8">
-        <Brand />
-        <div className="space-y-2">
-          <h1 className="text-32 font-semibold">Đăng nhập</h1>
-          <p className="text-muted-foreground">Dùng tài khoản Google do nhà trường cấp.</p>
+    <main className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
+      <section className="flex flex-col justify-between gap-10 bg-stage p-6 text-stage-foreground sm:p-12">
+        <Brand onStage />
+        <div className="max-w-xl space-y-4">
+          <h1 className="text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+            Đến lớp, nhìn vào điện thoại, xong điểm danh
+          </h1>
+          <p className="max-w-prose text-lg text-stage-muted">
+            Nhận diện khuôn mặt và vị trí để ghi nhận người có mặt tại lớp học HCMUTE.
+          </p>
         </div>
-        {message && (
-          <Alert variant="destructive">
-            <AlertDescription>{message}</AlertDescription>
-          </Alert>
-        )}
-        {googleConfigured() ? (
-          <GoogleButton />
-        ) : (
-          <Alert>
-            <AlertDescription>Đăng nhập Google chưa được cấu hình trên máy chủ.</AlertDescription>
-          </Alert>
-        )}
-        <dl className="space-y-3 border-t pt-6 text-sm">
-          <div>
-            <dt className="font-medium">Sinh viên</dt>
-            <dd className="text-muted-foreground">MSSV@{domains.student}</dd>
-          </div>
-          <div>
-            <dt className="font-medium">Giảng viên</dt>
-            <dd className="text-muted-foreground">Email @{domains.lecturer} đã được quản trị viên thêm</dd>
-          </div>
-        </dl>
-      </div>
+        <Link href="/evaluation" className="w-fit py-2 font-medium underline underline-offset-4 max-lg:hidden">
+          Hệ thống chính xác đến đâu? Xem đánh giá kỹ thuật
+        </Link>
+      </section>
+      <section className="flex flex-col justify-center gap-8 p-6 sm:p-12">
+        <div className="w-full max-w-sm space-y-6 lg:mx-auto">
+          <h2 className="text-2xl font-semibold">Đăng nhập</h2>
+          {message && (
+            <Alert variant="destructive">
+              <AlertDescription>{message}</AlertDescription>
+            </Alert>
+          )}
+          {googleConfigured() ? (
+            <GoogleButton />
+          ) : (
+            <Alert>
+              <AlertDescription>Đăng nhập Google chưa được cấu hình trên máy chủ.</AlertDescription>
+            </Alert>
+          )}
+          <dl className="space-y-4">
+            <div>
+              <dt className="font-medium">Sinh viên</dt>
+              <dd className="break-words text-muted-foreground">Dùng email MSSV@{domains.student}</dd>
+            </div>
+            <div>
+              <dt className="font-medium">Giảng viên</dt>
+              <dd className="break-words text-muted-foreground">
+                Dùng email @{domains.lecturer} đã được quản trị viên thêm
+              </dd>
+            </div>
+          </dl>
+          <Link
+            href="/evaluation"
+            className="block py-2 font-medium text-primary underline underline-offset-4 lg:hidden"
+          >
+            Xem đánh giá kỹ thuật
+          </Link>
+        </div>
+      </section>
     </main>
   );
 }

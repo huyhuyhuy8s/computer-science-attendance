@@ -24,6 +24,15 @@ export const FLAG_LABEL: Record<Flag, string> = {
   not_in_photo: "Không thấy trong ảnh lớp",
 };
 
+/** What a flag means for the lecturer, and what to do about it. */
+export const FLAG_HELP: Record<Flag, string> = {
+  location_uncertain: "Định vị trong nhà thường sai số lớn. Duyệt nếu bạn thấy sinh viên trong lớp.",
+  face_borderline: "Có thể do ánh sáng, khẩu trang hoặc kính. Hãy nhìn mặt sinh viên trước khi duyệt.",
+  resembles_classmate: "Khuôn mặt cũng khớp với một bạn khác. Hãy hỏi MSSV để chắc chắn.",
+  shared_device: "Hai sinh viên điểm danh trên cùng một điện thoại. Kiểm tra cả hai có mặt.",
+  not_in_photo: "Có thể bị che khuất. Hãy chụp thêm một ảnh hoặc gọi tên.",
+};
+
 export const REQUEST_LABEL: Record<RequestStatus, string> = {
   pending: "Đang chờ",
   approved: "Đã duyệt",

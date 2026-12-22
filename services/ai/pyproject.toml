@@ -1,11 +1,10 @@
 [project]
 name = "face-ai"
 version = "0.1.0"
-description = "Face detection, embedding and matching for the attendance system"
+description = "Face detection, head pose and embedding for the attendance system"
 requires-python = ">=3.11"
 dependencies = [
   "numpy>=1.26",
-  "scipy>=1.11",
   "pillow>=10",
   "pillow-heif>=0.18",
 ]

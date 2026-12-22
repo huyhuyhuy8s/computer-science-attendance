@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { attendanceRate, attendanceStatus } from "@lib/attendance";
 import { locationVerdict } from "@lib/campus";
-import { matchFaces, poseMatches, selfieFace } from "@lib/face";
+import { matchFaces, poseMatches, selfieFace, similarity, template } from "@lib/face";
 import { parsePastedStudents, parseRoster } from "@lib/roster";
 import { addDays, instant, localDate, weekdayOf } from "@lib/time";
 import { meetings, overlaps } from "@lib/timetable";
@@ -87,12 +87,12 @@ test.each([
   expect(locationVerdict(campus, { latitude, longitude, accuracy })).toBe(verdict);
 });
 
-test("head poses measured on five test photos", () => {
+test("head poses", () => {
   const front = { yaw: -0.001, pitch: 0.577 };
   const measured = {
     front,
-    left: { yaw: 0.213, pitch: 0.551 },
-    right: { yaw: -0.2, pitch: 0.542 },
+    left: { yaw: 0.31, pitch: 0.551 },
+    right: { yaw: -0.29, pitch: 0.542 },
     up: { yaw: -0.011, pitch: 0.439 },
     down: { yaw: -0.006, pitch: 0.678 },
   };
@@ -100,6 +100,8 @@ test("head poses measured on five test photos", () => {
     expect(poseMatches(step, face, front.pitch), step).toBe(true);
   expect(poseMatches("left", measured.right, front.pitch)).toBe(false);
   expect(poseMatches("right", front, front.pitch)).toBe(false);
+  // What a flat print can reach when tilted is not a turned head.
+  expect(poseMatches("left", { yaw: 0.2, pitch: 0.55 }, front.pitch)).toBe(false);
   expect(poseMatches("up", front, front.pitch)).toBe(false);
 });
 
@@ -118,8 +120,8 @@ test("a selfie shows one person; small faces behind are fine", () => {
 
 test("each face and each student is matched once, best score first", () => {
   const gallery = new Map([
-    ["a", [[1, 0, 0]]],
-    ["b", [[0.8, 0.6, 0]]],
+    ["a", [1, 0, 0]],
+    ["b", [0.8, 0.6, 0]],
   ]);
   const found = matchFaces(
     [
@@ -130,6 +132,17 @@ test("each face and each student is matched once, best score first", () => {
     0.4,
   );
   expect([...found.keys()]).toEqual(["a"]);
+});
+
+test("a template is as long as an embedding, and closer to a new photo than either scan", () => {
+  const scans = [
+    [0.6, 0.8, 0],
+    [0.6, 0, 0.8],
+  ];
+  const own = template(scans);
+  expect(Math.hypot(...own)).toBeCloseTo(1);
+  const photo = [1, 0, 0];
+  expect(similarity(photo, own)).toBeGreaterThan(Math.max(...scans.map((s) => similarity(photo, s))));
 });
 
 const ROWS = [

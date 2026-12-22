@@ -17,19 +17,28 @@ export default async function FacePage() {
     return (
       <div className="max-w-xl space-y-6">
         <PageTitle title="Đăng ký khuôn mặt" detail="Hệ thống cần sự đồng ý của bạn trước khi quét." />
-        <ul className="list-disc space-y-2 pl-5">
-          <li>Khuôn mặt chỉ dùng để điểm danh các lớp bạn học.</li>
-          <li>Hệ thống lưu dạng số của khuôn mặt, không dùng để dựng lại ảnh của bạn.</li>
-          <li>Một ảnh được giữ tối đa 14 ngày để giảng viên đối chiếu tại lớp, sau đó bị xoá.</li>
-          <li>Khi điểm danh, vị trí chỉ dùng để biết bạn có ở trường không. Toạ độ không được lưu.</li>
-          <li>Bạn có thể rút đồng ý bất cứ lúc nào. Mọi dữ liệu khuôn mặt sẽ bị xoá ngay.</li>
-        </ul>
-        <p className="text-muted-foreground">Nếu không đồng ý, hãy báo giảng viên để được điểm danh tay.</p>
+        <dl className="space-y-4">
+          {[
+            ["Dùng để làm gì", "Chỉ để điểm danh các lớp bạn học."],
+            [
+              "Lưu những gì",
+              "Dãy số mô tả khuôn mặt, và một ảnh giữ tối đa 14 ngày để giảng viên đối chiếu tại lớp rồi xoá.",
+            ],
+            ["Vị trí", "Chỉ kiểm tra bạn có ở trường khi điểm danh. Toạ độ không được lưu."],
+            ["Đổi ý", "Rút đồng ý bất cứ lúc nào, mọi dữ liệu khuôn mặt bị xoá ngay."],
+          ].map(([term, text]) => (
+            <div key={term}>
+              <dt className="font-semibold">{term}</dt>
+              <dd className="text-muted-foreground">{text}</dd>
+            </div>
+          ))}
+        </dl>
         <form action={giveConsentAction}>
-          <Button type="submit" size="lg" className="h-14 w-full text-base sm:w-auto">
-            Tôi đồng ý
+          <Button type="submit" size="lg" className="h-16 w-full rounded-2xl text-xl font-semibold sm:w-auto sm:px-8">
+            Đồng ý và tiếp tục
           </Button>
         </form>
+        <p className="text-muted-foreground">Không đồng ý? Hãy báo giảng viên để được điểm danh tay.</p>
       </div>
     );
   return (

@@ -281,6 +281,11 @@ export const checkIns = pgTable(
     flags: jsonb().$type<Flag[]>().notNull().default([]),
     /** Random id kept in the phone's browser; only to notice one phone used for several students. */
     deviceId: text("device_id").notNull(),
+    /** Similarity to the student's own scan, and to the most similar classmate. For tuning the thresholds. */
+    faceScore: real("face_score"),
+    otherScore: real("other_score"),
+    /** How long the server took to check the photos. */
+    checkMs: integer("check_ms"),
     decidedBy: decidedBy(),
     decidedAt: time("decided_at"),
   },

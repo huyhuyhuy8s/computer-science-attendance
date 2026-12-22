@@ -19,7 +19,7 @@ Quy tắc dự án: [CLAUDE.md](CLAUDE.md). Thuật ngữ: [GLOSSARY.md](GLOSSAR
 | `apps/web` | Next.js: giao diện, đăng nhập, nghiệp vụ, database |
 | `services/ai` | Python: tìm khuôn mặt và tính embedding (InsightFace), HTTP nội bộ |
 | `infra` | Deploy lên máy MSI, backup |
-| `eval` | Đánh giá model trên ảnh có nhãn |
+| `eval` | Đo độ chính xác, độ bền, tốc độ. Kết quả: [docs/evaluation](docs/evaluation/README.md), trang `/evaluation` |
 
 ## Chạy trên máy MSI
 

@@ -23,9 +23,10 @@ const schema = z.object({
   STUDENT_EMAIL_DOMAIN: domain.default("student.hcmute.edu.vn"),
   LECTURER_EMAIL_DOMAIN: domain.default("hcmute.edu.vn"),
   FACE_SERVICE_URL: z.url().default("http://localhost:8000"),
-  /** Same person at or above HIGH; below LOW a different one; in between the lecturer decides. */
-  MATCH_THRESHOLD_HIGH: z.coerce.number().min(0).max(1).default(0.55),
-  MATCH_THRESHOLD_LOW: z.coerce.number().min(0).max(1).default(0.4),
+  /** Same person at or above HIGH; below LOW a different one; in between the lecturer decides.
+   *  Chosen on Vietnamese faces, see docs/evaluation. */
+  MATCH_THRESHOLD_HIGH: z.coerce.number().min(0).max(1).default(0.45),
+  MATCH_THRESHOLD_LOW: z.coerce.number().min(0).max(1).default(0.35),
   /** Where check-in is allowed: south,west,north,east. Default: 1 Võ Văn Ngân (OpenStreetMap). */
   CAMPUS_BOUNDS: z
     .string()

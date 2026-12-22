@@ -52,7 +52,7 @@ class FaceEngine(Protocol):
 
 def load_image(data: bytes, max_side: int = 2560) -> Image.Image:
     """Decode bytes, apply EXIF orientation and cap the longest side."""
-    img = Image.open(io.BytesIO(data))
+    img: Image.Image = Image.open(io.BytesIO(data))
     img = ImageOps.exif_transpose(img).convert("RGB")
     scale = max_side / max(img.size)
     if scale < 1:

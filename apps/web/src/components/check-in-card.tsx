@@ -1,11 +1,13 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@cone-labs/design/card";
-import { CheckIcon, ClockIcon, ScanFaceIcon } from "lucide-react";
+import { CheckIcon, CircleAlertIcon, ScanFaceIcon } from "lucide-react";
 import { LinkButton } from "@components/link-button";
-import { StatusBadge } from "@components/status-badge";
+import { CheckInWindow, ON_STAGE, Stage } from "@components/stage";
+import { FLAG_LABEL, STATUS_LABEL } from "@lib/labels";
 import { formatClock, formatDay, localDate } from "@lib/time";
 import type { studentHome } from "@server/student-home";
 
 type Home = Awaited<ReturnType<typeof studentHome>>;
+
+const BIG = `h-16 w-full rounded-2xl text-xl font-semibold ${ON_STAGE.primary}`;
 
 /** The one thing to do now: check in, or why that isn't possible yet. */
 export function CheckInCard({ home, now }: { home: Home; now: Date }) {
@@ -14,82 +16,96 @@ export function CheckInCard({ home, now }: { home: Home; now: Date }) {
 
   if (!scanned)
     return (
-      <Frame title="Đăng ký khuôn mặt" detail="Quét một lần để điểm danh ở mọi buổi học.">
-        <LinkButton href="/student/face" size="lg" className="h-14 w-full text-base">
-          <ScanFaceIcon /> Quét khuôn mặt
+      <Panel
+        title="Đăng ký khuôn mặt"
+        detail={
+          current
+            ? `${current.cls.name} đang điểm danh. Đăng ký một lần, khoảng nửa phút, rồi điểm danh ngay.`
+            : "Quét một lần, khoảng nửa phút. Sau đó bạn tự điểm danh ở mọi buổi học."
+        }
+      >
+        <LinkButton href="/student/face" size="lg" className={BIG}>
+          <ScanFaceIcon className="size-6" /> Quét khuôn mặt
         </LinkButton>
-      </Frame>
+      </Panel>
     );
 
   if (current) {
     const { cls, session, row } = current;
-    const detail = `${formatClock(session.startsAt)}${session.room ? ` · Phòng ${session.room}` : ""}`;
-    if (row.checkIn || row.correction)
+    const detail = `Bắt đầu ${formatClock(session.startsAt)}${session.room ? `, phòng ${session.room}` : ""}`;
+    if (row.checkIn || row.correction) {
+      const flagged = row.status === "flagged";
+      const Icon = flagged ? CircleAlertIcon : CheckIcon;
       return (
-        <Frame title={cls.name} detail={detail}>
-          <p className="flex items-center gap-2 font-medium">
-            <CheckIcon className="size-5 text-success" aria-hidden />
-            {row.checkIn ? `Đã điểm danh lúc ${formatClock(row.checkIn.at)}` : "Giảng viên đã ghi nhận"}
-            <StatusBadge status={row.status} />
-          </p>
-          {row.status === "flagged" && (
-            <p className="mt-2 text-sm text-muted-foreground">Giảng viên cần xem lại trước khi được tính.</p>
+        <Panel title={cls.name} detail={detail}>
+          <div className="flex items-center gap-4">
+            <span
+              className={`grid size-16 shrink-0 place-items-center rounded-full text-signal-foreground ${flagged || row.status === "late" ? "bg-stage-late" : "bg-signal"}`}
+            >
+              <Icon className="size-9" strokeWidth={2.5} aria-hidden />
+            </span>
+            <p>
+              <span className="block text-2xl font-semibold">{STATUS_LABEL[row.status]}</span>
+              <span className="text-stage-muted">
+                {row.checkIn ? `Điểm danh lúc ${formatClock(row.checkIn.at)}` : "Giảng viên đã ghi nhận"}
+              </span>
+            </p>
+          </div>
+          {flagged && row.checkIn && (
+            <p className="mt-4 text-stage-muted">
+              Giảng viên sẽ xem lại: {row.checkIn.flags.map((f) => FLAG_LABEL[f].toLowerCase()).join(", ")}.
+            </p>
           )}
-        </Frame>
+        </Panel>
       );
+    }
     const late = now > session.onTimeUntil;
     return (
-      <Frame title={cls.name} detail={detail}>
-        <LinkButton href={`/student/check-in/${session.id}`} size="lg" className="h-16 w-full text-lg md:hidden">
-          <ScanFaceIcon /> Điểm danh
+      <Panel title={cls.name} detail={detail}>
+        <CheckInWindow session={session} now={now} />
+        <LinkButton href={`/student/check-in/${session.id}`} size="lg" className={`mt-4 md:hidden ${BIG}`}>
+          <ScanFaceIcon className="size-6" /> Điểm danh
         </LinkButton>
-        <p className="font-medium max-md:hidden">Đang mở điểm danh. Hãy mở trang này trên điện thoại.</p>
-        <p className="mt-3 text-sm text-muted-foreground">
-          {late
-            ? `Đã quá giờ, sẽ tính đi trễ. Đóng lúc ${formatClock(session.closesAt)}.`
-            : `Có mặt nếu điểm danh trước ${formatClock(session.onTimeUntil)}. Đóng lúc ${formatClock(session.closesAt)}.`}
+        <p className="mt-4 text-lg font-medium max-md:hidden">Hãy mở trang này trên điện thoại để điểm danh.</p>
+        <p className="mt-3 text-center text-stage-muted md:text-left">
+          {late ? "Đã quá giờ, điểm danh bây giờ tính là đi trễ." : "Điểm danh bây giờ tính là có mặt."}
         </p>
-      </Frame>
+      </Panel>
     );
   }
 
   if (next) {
     const today = localDate(next.meeting.startsAt) === localDate(now);
     return (
-      <Frame
+      <Panel
         title={next.cls.name}
-        detail={`${today ? "Hôm nay" : formatDay(next.meeting.startsAt)}, ${formatClock(next.meeting.startsAt)}${next.meeting.room ? ` · Phòng ${next.meeting.room}` : ""}`}
+        detail={`${today ? "Hôm nay" : formatDay(next.meeting.startsAt)}, ${formatClock(next.meeting.startsAt)}${next.meeting.room ? `, phòng ${next.meeting.room}` : ""}`}
       >
-        <p className="flex items-center gap-2 font-medium">
-          <ClockIcon className="size-5 text-muted-foreground" aria-hidden />
-          Mở điểm danh lúc {formatClock(next.opensAt)}
-          {!today && ` ${formatDay(next.opensAt)}`}
+        <p className="text-lg">
+          Mở điểm danh lúc <span className="font-semibold tabular-nums">{formatClock(next.opensAt)}</span>
+          {!today && `, ${formatDay(next.opensAt)}`}
         </p>
-      </Frame>
+      </Panel>
     );
   }
 
   return home.classes.length ? (
-    <Frame title="Chưa có buổi học sắp tới" detail="Lịch học trong hai tuần tới sẽ hiện ở đây." />
+    <Panel title="Chưa có buổi học sắp tới" detail="Lịch học trong hai tuần tới sẽ hiện ở đây." />
   ) : (
-    <Frame title="Bạn chưa có lớp nào" detail="Giảng viên sẽ thêm bạn vào lớp, hoặc bạn tự xin tham gia.">
-      <LinkButton href="/student/join" variant="outline" className="w-full sm:w-auto">
+    <Panel title="Bạn chưa có lớp nào" detail="Giảng viên sẽ thêm bạn vào lớp, hoặc bạn tự xin tham gia.">
+      <LinkButton href="/student/join" size="lg" className={BIG}>
         Tìm lớp
       </LinkButton>
-    </Frame>
+    </Panel>
   );
 }
 
-function Frame({ title, detail, children }: { title: string; detail: string; children?: React.ReactNode }) {
+function Panel({ title, detail, children }: { title: string; detail: string; children?: React.ReactNode }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-xl" render={<h1 />}>
-          {title}
-        </CardTitle>
-        <CardDescription>{detail}</CardDescription>
-      </CardHeader>
-      {children && <CardContent>{children}</CardContent>}
-    </Card>
+    <Stage>
+      <h1 className="text-2xl font-semibold text-balance">{title}</h1>
+      <p className="mt-1 text-stage-muted">{detail}</p>
+      {children && <div className="mt-6 md:max-w-xl">{children}</div>}
+    </Stage>
   );
 }
