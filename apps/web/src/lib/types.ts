@@ -12,7 +12,6 @@ export type AttendanceRow = S["AttendanceRow"];
 export type SuggestionOut = S["SuggestionOut"];
 export type MyAttendanceRow = S["MyAttendanceRow"];
 export type MyMeeting = S["MyMeetingOut"];
-export type GoogleSignInOut = S["GoogleSignInOut"];
 export type OpenClass = S["OpenClassOut"];
 export type JoinRequest = S["JoinRequestOut"];
 export type AppealView = S["AppealView"];

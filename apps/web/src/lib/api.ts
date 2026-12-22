@@ -1,6 +1,6 @@
 "use client";
 
-import type { GoogleSignInOut, TokenPair } from "./types";
+import type { TokenPair } from "./types";
 
 const BASE = "/api/v1";
 const ACCESS = "att_access";
@@ -185,9 +185,6 @@ export async function exchangeGoogleCode(code: string, redirectUri: string): Pro
   return (body as { credential: string }).credential;
 }
 
-/** A Google account with no account yet: ask for the student code, then call signupWithGoogle. */
-export type GoogleSignup = { credential: string; email: string; full_name: string };
-
 async function postPublic<T>(path: string, body: unknown): Promise<T> {
   const r = await fetch(`${BASE}${path}`, {
     method: "POST",
@@ -199,16 +196,7 @@ async function postPublic<T>(path: string, body: unknown): Promise<T> {
   return data as T;
 }
 
-/** Signs in and returns null, or returns what the sign-up form needs (ADR 0005). */
-export async function loginWithGoogle(credential: string): Promise<GoogleSignup | null> {
-  const out = await postPublic<GoogleSignInOut>("/auth/google", { credential });
-  if (out.signup) return { credential, ...out.signup };
-  if (!out.access_token || !out.refresh_token) throw new ApiError(500, "Đăng nhập Google thất bại");
-  saveTokens({ access_token: out.access_token, refresh_token: out.refresh_token, token_type: out.token_type });
-  return null;
-}
-
-export async function signupWithGoogle(credential: string, student_code: string, full_name: string): Promise<void> {
-  saveTokens(await postPublic<TokenPair>("/auth/google/signup", { credential, student_code, full_name }));
+export async function loginWithGoogle(credential: string): Promise<void> {
+  saveTokens(await postPublic<TokenPair>("/auth/google", { credential }));
 }
 

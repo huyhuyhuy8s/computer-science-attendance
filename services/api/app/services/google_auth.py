@@ -1,8 +1,9 @@
 """Sign in with Google: verify the ID token, then find the account it belongs to.
 
-A Google account that matches nobody may sign up, as a student only (ADR 0005): it gets no
-class by itself; joining a class needs the lecturer's approval. Lecturer and admin accounts
-are still created by an admin, and an existing student code is never handed to a new account.
+Students and lecturers need their school Google Workspace account (ADR 0007). A student with no
+account yet gets one on first sign-in, with the code from the school address: it has no class by
+itself; joining one needs the lecturer's approval. Lecturer and admin accounts are created by an
+admin.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.errors import bad_request, conflict, forbidden
+from app.core.errors import conflict, forbidden
 from app.models import Role, Student, User
 from app.services.audit import audit
 
@@ -112,8 +113,8 @@ def exchange_code(code: str, redirect_uri: str) -> str:
 
     The button opens Google's account chooser in a popup that returns to the web app's
     /google-callback page; `redirect_uri` must be that same URL. The ID token is verified here,
-    then returned so the existing sign-in, sign-up and link calls take it as the `credential`,
-    exactly like a token from Google's own button.
+    then returned so sign-in takes it as the `credential`, exactly like a token from Google's own
+    button.
     """
     s = get_settings()
     if not code_flow_enabled():
@@ -136,14 +137,37 @@ def exchange_code(code: str, redirect_uri: str) -> str:
     return token
 
 
+def _is_school_account(ident: GoogleIdentity, domain: str) -> bool:
+    """A Workspace account with an address in `domain`.
+
+    A consumer Google account can carry a school-looking address but has no "hd" claim. Either
+    school domain is accepted there: "hd" may name the Workspace's primary domain.
+    """
+    s = get_settings()
+    return (
+        ident.email_verified
+        and ident.email.partition("@")[2] == domain
+        and ident.hosted_domain in (s.student_email_domain, s.lecturer_email_domain)
+    )
+
+
 def school_code(ident: GoogleIdentity) -> str | None:
-    """<student_code>@<school domain>, only for a real Workspace account of that domain."""
-    local, _, domain = ident.email.partition("@")
-    if not local or domain not in get_settings().student_domains:
+    """The student code in a school student address, or None for any other account."""
+    if not _is_school_account(ident, get_settings().student_email_domain):
         return None
-    if ident.hosted_domain != domain:  # a consumer Google account can't claim the school domain
-        return None
-    return local
+    return ident.email.partition("@")[0] or None
+
+
+def _require_school_account(user: User, ident: GoogleIdentity) -> None:
+    s = get_settings()
+    if user.role == Role.STUDENT:
+        domain = s.student_email_domain
+    elif user.role == Role.LECTURER:
+        domain = s.lecturer_email_domain
+    else:  # admins are added by hand and may use any Google account
+        return
+    if not _is_school_account(ident, domain):
+        raise forbidden(f"Vui lòng đăng nhập bằng email trường (@{domain}).")
 
 
 def _student_by_code(db: Session, code: str) -> Student | None:
@@ -179,56 +203,33 @@ def link(db: Session, user: User, ident: GoogleIdentity) -> None:
     audit(db, user.id, "link_google", "user", user.id)
 
 
-def _not_linked(ident: GoogleIdentity) -> HTTPException:
+def _no_account(ident: GoogleIdentity) -> HTTPException:
     # Naming the Google account helps when the browser has several signed in.
     # Returned to the caller only (their own address), never logged.
+    s = get_settings()
     return forbidden(
-        f"Tài khoản Google {ident.email or 'này'} chưa được liên kết với tài khoản nào. "
-        "Nếu bạn có nhiều tài khoản Google, hãy chọn đúng tài khoản (email trường hoặc email "
-        "đã đăng ký với nhà trường); nếu vẫn không được, liên hệ giảng viên hoặc quản trị viên."
+        f"Tài khoản Google {ident.email or 'này'} không đăng nhập được. Sinh viên dùng email "
+        f"trường (@{s.student_email_domain}). Giảng viên dùng email @{s.lecturer_email_domain} "
+        "đã được quản trị viên thêm vào hệ thống."
     )
 
 
-def _can_sign_up(ident: GoogleIdentity) -> bool:
-    return get_settings().google_self_signup and ident.email_verified and bool(ident.email)
-
-
-def sign_in(db: Session, ident: GoogleIdentity) -> User | None:
+def sign_in(db: Session, ident: GoogleIdentity) -> User:
     """The account for this Google identity, linked on first use (audited in `link`).
 
-    None: no account matches and the person may sign up as a student (ADR 0005). A school
-    Workspace account already carries its student code, so it is signed up right away.
+    A school student account that matches nobody is created here, with the code from its address.
     """
     user = find_user(db, ident)
     if user is not None:
         if not user.is_active:
             raise forbidden("Tài khoản này đã bị khoá. Vui lòng liên hệ quản trị viên.")
+        _require_school_account(user, ident)
         link(db, user, ident)
         return user
-    if not _can_sign_up(ident):
-        raise _not_linked(ident)
     code = school_code(ident)
-    if code is not None:  # find_user found no student with this code
-        return _create_student(db, ident, code.upper(), ident.name or code.upper())
-    return None
-
-
-def sign_up(db: Session, ident: GoogleIdentity, student_code: str, full_name: str) -> User:
-    """A new student account for a Google account that matched nobody (ADR 0005)."""
-    if find_user(db, ident) is not None:
-        raise conflict("Tài khoản Google này đã có tài khoản, hãy đăng nhập lại")
-    if not _can_sign_up(ident):
-        raise _not_linked(ident)
-    school = school_code(ident)
-    if school is not None and school.lower() != student_code.lower():
-        raise bad_request("MSSV phải trùng với email trường của bạn")
-    if _student_by_code(db, student_code) is not None:
-        # Never hand an existing student's account (and attendance) to whoever types the code.
-        raise conflict(
-            "MSSV này đã có tài khoản. Hãy đăng nhập bằng email trường của bạn, "
-            "hoặc báo giảng viên nếu đây không phải tài khoản của bạn."
-        )
-    return _create_student(db, ident, student_code.strip(), full_name.strip())
+    if code is None:
+        raise _no_account(ident)
+    return _create_student(db, ident, code.upper(), ident.name or code.upper())
 
 
 def _create_student(db: Session, ident: GoogleIdentity, code: str, full_name: str) -> User:

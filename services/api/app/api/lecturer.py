@@ -154,7 +154,6 @@ def add_class_students(
                     cls,
                     student_code=row.student_code,
                     full_name=row.full_name,
-                    email=row.email,
                     actor_id=user.id,
                 )
             added.append(ImportedAccountOut(**account.__dict__))
@@ -182,7 +181,6 @@ def add_class_student(
             cls,
             student_code=body.student_code,
             full_name=body.full_name,
-            email=body.email,
             actor_id=user.id,
         )
     except AddStudentError as exc:
@@ -223,15 +221,19 @@ async def import_class_roster(
     user: LecturerUser,
 ) -> RosterImportResult:
     roster = await _parse_upload(file)
-    cls, accounts = import_roster(
-        db,
-        roster,
-        lecturer_id=user.id,
-        course_code=course_code.strip(),
-        name=name.strip(),
-        semester=semester.strip(),
-        semester_end=semester_end,
-    )
+    try:
+        cls, accounts = import_roster(
+            db,
+            roster,
+            lecturer_id=user.id,
+            course_code=course_code.strip(),
+            name=name.strip(),
+            semester=semester.strip(),
+            semester_end=semester_end,
+        )
+    except RosterError as exc:
+        db.rollback()
+        raise conflict(str(exc)) from exc
     created = sum(1 for a in accounts if a.created)
     audit(
         db,

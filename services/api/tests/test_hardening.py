@@ -79,7 +79,7 @@ def test_get_attendance_does_not_write_and_closed_session_is_frozen(client, admi
         f"{API}/admin/users",
         headers=admin_headers,
         json={
-            "email": "late@school.edu",
+            "email": "sv005@st.school.edu",
             "full_name": "Muộn",
             "role": "student",
             "student_code": "SV005",
@@ -126,7 +126,7 @@ def test_enrollment_selfies_deleted_even_when_worker_fails(
     client, admin_headers, monkeypatch
 ) -> None:
     setup_class(client, admin_headers)
-    h = login(client, "sv1@school.edu")
+    h = login(client, "sv001@st.school.edu")
     client.post(f"{API}/students/me/consent", headers=h)
 
     def boom(*_args: object) -> None:
@@ -189,7 +189,7 @@ def test_round_failure_does_not_stay_processing(client, admin_headers, monkeypat
 def test_newer_endpoints_check_class_permission(client, admin_headers) -> None:
     class_id, gv = setup_class(client, admin_headers)
     other = _other_lecturer(client, admin_headers)
-    sv = login(client, "sv1@school.edu")
+    sv = login(client, "sv001@st.school.edu")
     sess = client.post(f"{API}/classes/{class_id}/sessions", headers=gv, json={}).json()
     rnd = client.post(f"{API}/sessions/{sess['id']}/rounds", headers=gv).json()
     upload(client, gv, rnd["id"], [RED])
@@ -234,7 +234,7 @@ def test_class_stats_counts_closed_sessions(client, admin_headers) -> None:
 def test_duplicate_pending_appeal_is_rejected(client, admin_headers) -> None:
     class_id, gv = setup_class(client, admin_headers)
     sess = client.post(f"{API}/classes/{class_id}/sessions", headers=gv, json={}).json()
-    h = login(client, "sv1@school.edu")
+    h = login(client, "sv001@st.school.edu")
     url = f"{API}/students/me/attendance/{sess['id']}/appeals"
     assert client.post(url, headers=h, json={"reason": "Em có mặt"}).status_code == 201
     assert client.post(url, headers=h, json={"reason": "Em có mặt"}).status_code == 409

@@ -4,6 +4,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from app.core.config import get_settings
 from app.core.deps import DB, AdminUser
 from app.core.errors import bad_request, conflict, not_found
 from app.models import Class, Enrollment, Role, Student, User
@@ -28,10 +29,17 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 @router.post("/users", response_model=UserOut, status_code=201)
 def create_user(body: UserCreate, db: DB, admin: AdminUser) -> User:
-    if body.role == Role.STUDENT and not body.student_code:
-        raise bad_request("Sinh viên cần có mã sinh viên")
+    s = get_settings()
+    email = body.email.lower()
+    if body.role == Role.STUDENT:
+        if not body.student_code:
+            raise bad_request("Sinh viên cần có mã sinh viên")
+        if email != s.student_email(body.student_code):
+            raise bad_request(f"Email sinh viên phải là {s.student_email(body.student_code)}")
+    elif body.role == Role.LECTURER and not email.endswith(f"@{s.lecturer_email_domain}"):
+        raise bad_request(f"Email giảng viên phải có đuôi @{s.lecturer_email_domain}")
     user = User(
-        email=body.email.lower(),
+        email=email,
         full_name=body.full_name,
         role=body.role,
     )

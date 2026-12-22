@@ -21,13 +21,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import type { AddStudentsResult, ImportedAccount } from "@/lib/types";
 
-type Row = { student_code: string; full_name: string; email: string | null };
+type Row = { student_code: string; full_name: string };
 const CODE = /^[A-Za-z0-9._-]+$/;
 const MAX_ROWS = 300;
 
 /**
- * One student per line: "MSSV <tab> Họ tên <tab> email", as copied from Excel / Google Sheets,
- * or typed with commas or semicolons. The email is optional and may be in any column.
+ * One student per line: "MSSV <tab> Họ tên", as copied from Excel / Google Sheets, or typed with
+ * commas or semicolons. An email column is ignored: the school address follows from the MSSV.
  */
 export function parseStudentLines(text: string): { rows: Row[]; bad: string[] } {
   const rows: Row[] = [];
@@ -37,8 +37,7 @@ export function parseStudentLines(text: string): { rows: Row[]; bad: string[] } 
     if (!line) continue;
     const cells = (line.includes("\t") ? line.split("\t") : line.split(/[;,]/)).map((c) => c.trim()).filter(Boolean);
     if (/^(mssv|mã|ma\b|stt|student)/i.test(cells[0] ?? "")) continue; // header row
-    const email = cells.find((c) => c.includes("@")) ?? null;
-    const rest = cells.filter((c) => c !== email);
+    const rest = cells.filter((c) => !c.includes("@"));
     // A leading row number ("1  2621319  Nguyễn Văn A") is skipped when a code follows.
     if (rest.length >= 3 && /^\d{1,3}$/.test(rest[0]) && CODE.test(rest[1])) rest.shift();
     const [code, ...name] = rest;
@@ -46,7 +45,7 @@ export function parseStudentLines(text: string): { rows: Row[]; bad: string[] } 
       bad.push(line);
       continue;
     }
-    rows.push({ student_code: code, full_name: name.join(" "), email });
+    rows.push({ student_code: code, full_name: name.join(" ") });
   }
   return { rows, bad };
 }
@@ -57,7 +56,6 @@ export function AddStudentDialog({ classId, onAdded }: { classId: string; onAdde
   const [mode, setMode] = useState("one");
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const [pasted, setPasted] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +68,6 @@ export function AddStudentDialog({ classId, onAdded }: { classId: string; onAdde
     if (!next) {
       setCode("");
       setName("");
-      setEmail("");
       setPasted("");
       setError(null);
       setSingle(null);
@@ -85,7 +82,7 @@ export function AddStudentDialog({ classId, onAdded }: { classId: string; onAdde
     try {
       const r = await api<ImportedAccount>(`/classes/${classId}/students`, {
         method: "POST",
-        body: JSON.stringify({ student_code: code.trim(), full_name: name.trim(), email: email.trim() || null }),
+        body: JSON.stringify({ student_code: code.trim(), full_name: name.trim() }),
       });
       setSingle(r);
       onAdded();
@@ -129,8 +126,8 @@ export function AddStudentDialog({ classId, onAdded }: { classId: string; onAdde
             <DialogTitle>{done ? "Kết quả thêm sinh viên" : "Thêm sinh viên vào lớp"}</DialogTitle>
             <DialogDescription>
               {done
-                ? "Sinh viên đăng nhập bằng nút Google với email tài khoản của mình."
-                : "Sinh viên chưa có tài khoản sẽ được tạo tài khoản mới; sinh viên đăng nhập bằng Google, không cần mật khẩu."}
+                ? "Sinh viên đăng nhập bằng Google với email trường."
+                : "Tài khoản mới dùng email trường theo MSSV; sinh viên đăng nhập bằng Google, không cần mật khẩu."}
             </DialogDescription>
           </DialogHeader>
 
@@ -143,8 +140,7 @@ export function AddStudentDialog({ classId, onAdded }: { classId: string; onAdde
               </p>
               {single.email && (
                 <p className="text-muted-foreground">
-                  Email đăng nhập: <span className="font-medium text-foreground">{single.email}</span>. Sinh viên bấm “Đăng nhập với
-                  Google” và chọn đúng email này (hoặc email trường có MSSV).
+                  Email đăng nhập: <span className="font-medium text-foreground">{single.email}</span>
                 </p>
               )}
               <DialogFooter>
@@ -208,21 +204,6 @@ export function AddStudentDialog({ classId, onAdded }: { classId: string; onAdde
                     <Label htmlFor="add-name">Họ và tên</Label>
                     <Input id="add-name" required maxLength={255} value={name} onChange={(e) => setName(e.target.value)} />
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="add-email">Email Google (tuỳ chọn)</Label>
-                    <Input
-                      id="add-email"
-                      type="email"
-                      autoCapitalize="none"
-                      placeholder="vd: tensinhvien@gmail.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Chỉ dùng khi tạo tài khoản mới. Sinh viên đã có tài khoản thì tự liên kết Google trong trang Tài khoản &
-                      bảo mật.
-                    </p>
-                  </div>
                   <ErrorAlert error={error} />
                   <DialogFooter>
                     <Button type="submit" disabled={busy}>
@@ -233,19 +214,18 @@ export function AddStudentDialog({ classId, onAdded }: { classId: string; onAdde
               </TabsContent>
 
               <TabsContent value="many" className="space-y-3 pt-2">
-                <Label htmlFor="add-paste">Mỗi dòng một sinh viên: MSSV, họ tên, email (tuỳ chọn)</Label>
+                <Label htmlFor="add-paste">Mỗi dòng một sinh viên: MSSV, họ tên</Label>
                 <Textarea
                   id="add-paste"
                   rows={8}
                   className="font-mono text-xs"
-                  placeholder={"2621319, Nguyễn Văn An, an@gmail.com\n2621320, Trần Thị Bình\n\nHoặc copy các cột MSSV / Họ tên / Email từ Excel, Google Sheets rồi dán vào đây."}
+                  placeholder={"2621319, Nguyễn Văn An\n2621320, Trần Thị Bình\n\nHoặc copy các cột MSSV / Họ tên từ Excel, Google Sheets rồi dán vào đây."}
                   value={pasted}
                   onChange={(e) => setPasted(e.target.value)}
                 />
                 {pasted.trim() && (
                   <p className="text-xs text-muted-foreground">
-                    Nhận được <span className="font-medium text-foreground">{parsed.rows.length}</span> sinh viên
-                    {parsed.rows.filter((r) => r.email).length > 0 && `, ${parsed.rows.filter((r) => r.email).length} có email`}.
+                    Nhận được <span className="font-medium text-foreground">{parsed.rows.length}</span> sinh viên.
                     {parsed.rows.length > MAX_ROWS && ` Tối đa ${MAX_ROWS} dòng mỗi lần.`}
                   </p>
                 )}

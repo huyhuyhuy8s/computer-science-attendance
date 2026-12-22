@@ -50,27 +50,6 @@ class GoogleCredentialOut(BaseModel):
     credential: str
 
 
-class GoogleSignupHint(BaseModel):
-    """No account matches this Google account yet: ask for the student code (ADR 0005)."""
-
-    email: str
-    full_name: str
-
-
-class GoogleSignInOut(BaseModel):
-    """Tokens when an account matched; otherwise `signup` and no tokens."""
-
-    access_token: str | None = None
-    refresh_token: str | None = None
-    token_type: str = "bearer"
-    signup: GoogleSignupHint | None = None
-
-
-class GoogleSignupIn(GoogleCredentialIn):
-    student_code: str = Field(min_length=3, max_length=50, pattern=r"^[A-Za-z0-9._-]+$")
-    full_name: str = Field(min_length=2, max_length=255)
-
-
 class AuthProvidersOut(BaseModel):
     google_client_id: str | None = None
     # True: use the app's Google button (code flow, POST /auth/google/code) instead of Google's.
@@ -353,9 +332,6 @@ class AddStudentsResult(BaseModel):
 class AddStudentIn(BaseModel):
     student_code: str = Field(min_length=1, max_length=50, pattern=r"^[A-Za-z0-9._-]+$")
     full_name: str = Field(min_length=1, max_length=255)
-    # Optional login email (e.g. the student's Gmail, so Google sign-in works at once).
-    # Used only when the account is new; an existing account keeps its email.
-    email: EmailStr | None = None
 
 
 class RosterImportResult(BaseModel):
@@ -506,7 +482,7 @@ class JoinRequestOut(BaseModel):
     student_id: int
     student_code: str
     full_name: str
-    email: str  # lets the lecturer check who signed up with a personal Gmail
+    email: str
     message: str | None
     status: str
     created_at: datetime

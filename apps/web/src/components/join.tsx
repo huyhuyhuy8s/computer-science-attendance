@@ -121,7 +121,7 @@ export function JoinRequestsTab({
               </Button>
             )}
           </div>
-          <CardDescription>Kiểm tra MSSV và email trước khi duyệt, nhất là tài khoản dùng Gmail cá nhân.</CardDescription>
+          <CardDescription>Kiểm tra MSSV và họ tên trước khi duyệt.</CardDescription>
         </CardHeader>
         <CardContent>
           <ErrorAlert error={error} />

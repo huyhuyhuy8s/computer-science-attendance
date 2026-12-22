@@ -8,20 +8,20 @@ from tests.test_flow import API, setup_class
 
 def test_admin_manages_accounts(client: TestClient, admin_headers) -> None:
     class_id, gv = setup_class(client, admin_headers)
-    sv1 = login(client, "sv1@school.edu")
+    sv1 = login(client, "sv001@st.school.edu")
     users = client.get(f"{API}/admin/users", headers=admin_headers).json()
     assert users["total"] == 6  # admin, lecturer, 4 students
     page = client.get(f"{API}/admin/users", headers=admin_headers, params={"q": "sv00"}).json()
     assert page["total"] == 4 and {u["student_code"] for u in page["items"]} >= {"SV001"}
     role = client.get(f"{API}/admin/users", headers=admin_headers, params={"role": "lecturer"})
     (lect,) = role.json()["items"]
-    (s1,) = client.get(f"{API}/admin/users", headers=admin_headers, params={"q": "sv1@"}).json()[
+    (s1,) = client.get(f"{API}/admin/users", headers=admin_headers, params={"q": "sv001@"}).json()[
         "items"
     ]
     admin_id = client.get(f"{API}/auth/me", headers=admin_headers).json()["id"]
 
     # Lock: the student's open session and refresh token stop working at once.
-    refresh = tokens("sv1@school.edu")["refresh_token"]
+    refresh = tokens("sv001@st.school.edu")["refresh_token"]
     r = client.patch(
         f"{API}/admin/users/{s1['id']}", headers=admin_headers, json={"is_active": False}
     )
@@ -29,7 +29,10 @@ def test_admin_manages_accounts(client: TestClient, admin_headers) -> None:
     assert client.get(f"{API}/auth/me", headers=sv1).status_code == 401
     assert client.post(f"{API}/auth/refresh", json={"refresh_token": refresh}).status_code == 401
     client.patch(f"{API}/admin/users/{s1['id']}", headers=admin_headers, json={"is_active": True})
-    assert client.get(f"{API}/auth/me", headers=login(client, "sv1@school.edu")).status_code == 200
+    assert (
+        client.get(f"{API}/auth/me", headers=login(client, "sv001@st.school.edu")).status_code
+        == 200
+    )
     me_lock = {"is_active": False}
     assert (
         client.patch(
@@ -64,7 +67,7 @@ def test_admin_manages_accounts(client: TestClient, admin_headers) -> None:
     assert client.post(f"{API}/admin/users", headers=admin_headers, json=dup).status_code == 409
 
     # Nobody but an admin gets in.
-    for h in (gv, login(client, "sv2@school.edu")):
+    for h in (gv, login(client, "sv002@st.school.edu")):
         assert client.get(f"{API}/admin/users", headers=h).status_code == 403
         assert (
             client.patch(f"{API}/admin/users/{s1['id']}", headers=h, json=me_lock).status_code

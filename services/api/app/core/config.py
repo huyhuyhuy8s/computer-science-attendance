@@ -2,7 +2,7 @@ from functools import lru_cache
 from typing import Self
 from zoneinfo import ZoneInfo
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _WEAK_SECRET_PREFIXES = ("change-me", "secret", "test")
@@ -45,21 +45,16 @@ class Settings(BaseSettings):
     retention_days_after_semester: int = 30
     cors_origins: str = "http://localhost:3000"
     consent_version: str = "2026-01"
-    # Imported students get the login email "<student_code>@<domain>"; they can also log in with
-    # the bare student code.
-    student_email_domain: str = "students.local"
+    # School Google Workspace domains (ADR 0007). A student's address is always
+    # "<student_code>@<student domain>"; lecturers are added by an admin with a school address.
+    student_email_domain: str = "student.hcmute.edu.vn"
+    lecturer_email_domain: str = "hcmute.edu.vn"
     # Sign in with Google. Empty client id = feature off (the button is hidden).
     google_client_id: str = ""
     # Secret of the same OAuth client. Set = the login page shows the app's own Google button
     # (authorization-code popup) instead of Google's, which personalises itself with the
     # browser's Google account. Empty = Google's button. Never logged or sent to the browser.
     google_client_secret: str = ""
-    # Google Workspace domains of the school, comma separated (e.g. "st.truong.edu.vn"):
-    # <student_code>@<domain> signs in as that student without linking first.
-    google_student_domains: str = ""
-    # A Google account with no match signs up as a new student (ADR 0005). Lecturers are still
-    # created by an admin. Off = only existing accounts can sign in with Google.
-    google_self_signup: bool = True
 
     # Times are stored in UTC and shown (reports, UI) in this zone.
     display_timezone: str = "Asia/Ho_Chi_Minh"
@@ -75,6 +70,15 @@ class Settings(BaseSettings):
     rate_enroll_per_ip: str = "300/3600"
     # A selfie job still pending after this long is given up, so the student can send again.
     enrollment_stale_minutes: int = 15
+
+    @field_validator("student_email_domain", "lecturer_email_domain")
+    @classmethod
+    def _clean_domain(cls, value: str) -> str:
+        """Accepts "@a.edu.vn": a leading "@" is a common way to write a domain."""
+        domain = value.strip().lstrip("@").lower()
+        if not domain:
+            raise ValueError("a school email domain is required")
+        return domain
 
     @model_validator(mode="after")
     def _check_production(self) -> Self:
@@ -92,13 +96,8 @@ class Settings(BaseSettings):
         ZoneInfo(self.display_timezone)  # fail fast on a typo
         return self
 
-    @property
-    def student_domains(self) -> set[str]:
-        """Accepts "a.edu.vn, @b.edu.vn": a leading "@" is a common way to write a domain."""
-        domains = (
-            d.strip().lstrip("@").strip().lower() for d in self.google_student_domains.split(",")
-        )
-        return {d for d in domains if d}
+    def student_email(self, student_code: str) -> str:
+        return f"{student_code.lower()}@{self.student_email_domain}"
 
     @property
     def tz(self) -> ZoneInfo:

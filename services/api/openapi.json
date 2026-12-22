@@ -75,7 +75,7 @@
      "auth"
     ],
     "summary": "Login Google",
-    "description": "Tokens, or `signup` when the Google account is new: then POST /auth/google/signup.",
+    "description": "Sign in with a school Google account; a new student gets an account (ADR 0007).",
     "operationId": "login_google_api_v1_auth_google_post",
     "requestBody": {
      "content": {
@@ -89,48 +89,6 @@
     },
     "responses": {
      "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/GoogleSignInOut"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v1/auth/google/signup": {
-   "post": {
-    "tags": [
-     "auth"
-    ],
-    "summary": "Signup Google",
-    "description": "Create a student account for a new Google account (ADR 0005).",
-    "operationId": "signup_google_api_v1_auth_google_signup_post",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/GoogleSignupIn"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "201": {
       "description": "Successful Response",
       "content": {
        "application/json": {
@@ -3220,18 +3178,6 @@
       "maxLength": 255,
       "minLength": 1,
       "title": "Full Name"
-     },
-     "email": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "email"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Email"
      }
     },
     "type": "object",
@@ -4440,99 +4386,6 @@
     ],
     "title": "GoogleCredentialOut",
     "description": "A verified Google ID token, to pass on as `credential`."
-   },
-   "GoogleSignInOut": {
-    "properties": {
-     "access_token": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Access Token"
-     },
-     "refresh_token": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Refresh Token"
-     },
-     "token_type": {
-      "type": "string",
-      "title": "Token Type",
-      "default": "bearer"
-     },
-     "signup": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/GoogleSignupHint"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     }
-    },
-    "type": "object",
-    "title": "GoogleSignInOut",
-    "description": "Tokens when an account matched; otherwise `signup` and no tokens."
-   },
-   "GoogleSignupHint": {
-    "properties": {
-     "email": {
-      "type": "string",
-      "title": "Email"
-     },
-     "full_name": {
-      "type": "string",
-      "title": "Full Name"
-     }
-    },
-    "type": "object",
-    "required": [
-     "email",
-     "full_name"
-    ],
-    "title": "GoogleSignupHint",
-    "description": "No account matches this Google account yet: ask for the student code (ADR 0005)."
-   },
-   "GoogleSignupIn": {
-    "properties": {
-     "credential": {
-      "type": "string",
-      "maxLength": 4096,
-      "minLength": 20,
-      "title": "Credential"
-     },
-     "student_code": {
-      "type": "string",
-      "maxLength": 50,
-      "minLength": 3,
-      "pattern": "^[A-Za-z0-9._-]+$",
-      "title": "Student Code"
-     },
-     "full_name": {
-      "type": "string",
-      "maxLength": 255,
-      "minLength": 2,
-      "title": "Full Name"
-     }
-    },
-    "type": "object",
-    "required": [
-     "credential",
-     "student_code",
-     "full_name"
-    ],
-    "title": "GoogleSignupIn"
    },
    "HTTPValidationError": {
     "properties": {

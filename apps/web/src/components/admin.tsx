@@ -105,7 +105,7 @@ function CreateUserForm({ onClose, onCreated }: { onClose: () => void; onCreated
       <DialogHeader>
         <DialogTitle>Thêm tài khoản</DialogTitle>
         <DialogDescription>
-          Nhập email Google của người dùng (email trường hoặc Gmail). Họ đăng nhập bằng nút Google với đúng email này, không cần mật khẩu.
+          Giảng viên dùng email @hcmute.edu.vn, sinh viên dùng MSSV@student.hcmute.edu.vn. Họ đăng nhập bằng Google với đúng email này.
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-2">

@@ -9,16 +9,14 @@ import { ErrorAlert } from "@/components/app";
 import { Brand } from "@/components/Brand";
 import { LoginIllustration } from "@/components/LoginIllustration";
 import { GoogleButton } from "@/components/GoogleButton";
-import { GoogleSignupDialog } from "@/components/GoogleSignupDialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { type GoogleSignup, authProviders, hardNavigate, loginWithGoogle } from "@/lib/api";
-import { takeGoogleResult } from "@/lib/googleRedirect";
+import { authProviders, loginWithGoogle } from "@/lib/api";
+import { takeGoogleError } from "@/lib/googleRedirect";
 
 gsap.registerPlugin(useGSAP);
 
-/** Sign-in is Google only (ADR 0006): lecturers with the email the admin added, students with
- * their school email (or the Gmail they signed up with). */
+/** Sign-in is Google only (ADR 0006), with the school account of the person's role (ADR 0007). */
 export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,16 +49,14 @@ export default function LoginPage() {
   // undefined while loading; null when Google sign-in is not configured on the server.
   const [googleClientId, setGoogleClientId] = useState<string | null | undefined>(undefined);
   const [googleCodeFlow, setGoogleCodeFlow] = useState(false);
-  const [signup, setSignup] = useState<GoogleSignup | null>(null);
   useEffect(() => {
     authProviders()
       .then((p) => {
         setGoogleClientId(p.google_client_id ?? null);
         setGoogleCodeFlow(!!p.google_code_flow);
-        // Back from Google (/google-callback): a new account to sign up, or what went wrong.
-        const back = takeGoogleResult();
-        if (back?.signup) setSignup(back.signup);
-        if (back?.error) setError(back.error);
+        // Back from Google (/google-callback): what went wrong, if anything.
+        const failed = takeGoogleError();
+        if (failed) setError(failed);
       })
       .catch(() => setGoogleClientId(null));
   }, []);
@@ -74,9 +70,8 @@ export default function LoginPage() {
       setBusy(true);
       setError(null);
       try {
-        const needs = await loginWithGoogle(credential);
-        if (needs) setSignup(needs);
-        else router.push("/");
+        await loginWithGoogle(credential);
+        router.push("/");
       } catch (err) {
         setError(err instanceof Error ? err.message : "Đăng nhập Google thất bại");
         shake();
@@ -113,7 +108,7 @@ export default function LoginPage() {
             <div data-form className="space-y-6">
               <div className="flex flex-col items-center text-center">
                 <h2 className="text-[26px] leading-tight font-bold tracking-[-0.025em] text-foreground">Đăng nhập</h2>
-                <p className="mt-2 text-sm text-muted-foreground">Dùng tài khoản Google của bạn để truy cập hệ thống</p>
+                <p className="mt-2 text-sm text-muted-foreground">Dùng tài khoản Google do nhà trường cấp</p>
               </div>
 
               {googleClientId === undefined ? (
@@ -143,27 +138,16 @@ export default function LoginPage() {
 
               <ul className="space-y-1.5 rounded-xl bg-muted/50 px-4 py-3 text-[13px] leading-relaxed text-muted-foreground">
                 <li>
-                  <b className="font-semibold text-foreground">Sinh viên:</b> chọn email trường (MSSV@…) hoặc Gmail bạn đã đăng ký.
+                  <b className="font-semibold text-foreground">Sinh viên:</b> MSSV@student.hcmute.edu.vn
                 </li>
                 <li>
-                  <b className="font-semibold text-foreground">Giảng viên:</b> chọn đúng email nhà trường đã thêm cho bạn.
+                  <b className="font-semibold text-foreground">Giảng viên:</b> email @hcmute.edu.vn đã được quản trị viên thêm.
                 </li>
               </ul>
             </div>
           </div>
         </div>
       </section>
-
-      <GoogleSignupDialog
-        signup={signup}
-        onSwitchAccount={() => setSignup(null)}
-        onDone={() => {
-          // Clear the dialog first: Next keeps this page's state (cacheComponents), and a full
-          // load makes sure the new account starts clean.
-          setSignup(null);
-          hardNavigate("/");
-        }}
-      />
     </main>
   );
 }

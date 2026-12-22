@@ -55,29 +55,9 @@ export interface paths {
         put?: never;
         /**
          * Login Google
-         * @description Tokens, or `signup` when the Google account is new: then POST /auth/google/signup.
+         * @description Sign in with a school Google account; a new student gets an account (ADR 0007).
          */
         post: operations["login_google_api_v1_auth_google_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/google/signup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Signup Google
-         * @description Create a student account for a new Google account (ADR 0005).
-         */
-        post: operations["signup_google_api_v1_auth_google_signup_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1009,8 +989,6 @@ export interface components {
             student_code: string;
             /** Full Name */
             full_name: string;
-            /** Email */
-            email?: string | null;
         };
         /** AddStudentRowError */
         AddStudentRowError: {
@@ -1435,41 +1413,6 @@ export interface components {
         GoogleCredentialOut: {
             /** Credential */
             credential: string;
-        };
-        /**
-         * GoogleSignInOut
-         * @description Tokens when an account matched; otherwise `signup` and no tokens.
-         */
-        GoogleSignInOut: {
-            /** Access Token */
-            access_token?: string | null;
-            /** Refresh Token */
-            refresh_token?: string | null;
-            /**
-             * Token Type
-             * @default bearer
-             */
-            token_type: string;
-            signup?: components["schemas"]["GoogleSignupHint"] | null;
-        };
-        /**
-         * GoogleSignupHint
-         * @description No account matches this Google account yet: ask for the student code (ADR 0005).
-         */
-        GoogleSignupHint: {
-            /** Email */
-            email: string;
-            /** Full Name */
-            full_name: string;
-        };
-        /** GoogleSignupIn */
-        GoogleSignupIn: {
-            /** Credential */
-            credential: string;
-            /** Student Code */
-            student_code: string;
-            /** Full Name */
-            full_name: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2159,39 +2102,6 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GoogleSignInOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    signup_google_api_v1_auth_google_signup_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GoogleSignupIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
                 headers: {
                     [name: string]: unknown;
                 };

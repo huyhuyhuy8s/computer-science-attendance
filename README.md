@@ -23,7 +23,7 @@ docker compose exec api python -m app.cli create-admin ban@gmail.com "Quản tr�
 # dữ liệu demo (lớp + sinh viên mẫu): docker compose exec api python -m app.seed_demo
 ```
 
-Đăng nhập **chỉ bằng Google** (ADR 0006): admin thêm giảng viên bằng email Google của họ; sinh viên dùng email trường hoặc tự đăng ký bằng Gmail (ADR 0005).
+Đăng nhập **chỉ bằng Google** (ADR 0006): admin thêm giảng viên bằng email `@hcmute.edu.vn`; sinh viên dùng `MSSV@student.hcmute.edu.vn` (ADR 0007). Admin dùng tài khoản Google bất kỳ, nên chọn Gmail cá nhân thay vì email sinh viên.
 
 Mở http://localhost. Lần đầu xử lý ảnh, worker tải model `buffalo_l` (~280 MB) vào volume `models`.
 Tài liệu API (Swagger) có ở http://localhost:8000/docs khi chạy dev; bản Docker không mở ra ngoài.
@@ -70,7 +70,7 @@ cd services/ai && pytest       # 8 test matching
 ## Lưu ý
 
 - Trọng số InsightFace `buffalo_l` chỉ dùng cho mục đích phi thương mại.
-- Không có mật khẩu: tài khoản sinh viên tạo từ file Excel đăng nhập bằng Google với email trường `<mssv>@domain` (`GOOGLE_STUDENT_DOMAINS`).
+- Không có mật khẩu: tài khoản sinh viên tạo từ file Excel đăng nhập bằng Google với email trường `<mssv>@domain` (`STUDENT_EMAIL_DOMAIN`).
 - Rate limit đăng nhập tính theo IP thật của client (uvicorn tin `X-Forwarded-For` từ Caddy); chỉnh bằng `RATE_*` trong `.env`.
-- Đăng nhập Google (bắt buộc; `APP_ENV=production` từ chối khởi động khi thiếu `GOOGLE_CLIENT_ID`): tạo OAuth client ID loại *Web application* trong Google Cloud Console, thêm *Authorized JavaScript origin* `https://<DOMAIN>`, rồi đặt `GOOGLE_CLIENT_ID` (và `GOOGLE_STUDENT_DOMAINS` nếu trường dùng Google Workspace với email `<mssv>@domain`). Muốn nút "Google" gọn của app thay cho nút của Google (vốn tự hiện tên, email của tài khoản đang đăng nhập trên trình duyệt): đặt thêm `GOOGLE_CLIENT_SECRET` và thêm *Authorized redirect URI* `https://<DOMAIN>/google-callback`. Tài khoản Google chưa có trong hệ thống được tự tạo tài khoản sinh viên sau khi nhập MSSV (ADR 0005); giảng viên khớp theo email, sinh viên theo MSSV trong email trường hoặc Google đã liên kết.
+- Đăng nhập Google (bắt buộc; `APP_ENV=production` từ chối khởi động khi thiếu `GOOGLE_CLIENT_ID`): tạo OAuth client ID loại *Web application* trong Google Cloud Console, thêm *Authorized JavaScript origin* `https://<DOMAIN>`, rồi đặt `GOOGLE_CLIENT_ID` (tên miền trường: `STUDENT_EMAIL_DOMAIN`, `LECTURER_EMAIL_DOMAIN`). Muốn nút "Google" gọn của app thay cho nút của Google (vốn tự hiện tên, email của tài khoản đang đăng nhập trên trình duyệt): đặt thêm `GOOGLE_CLIENT_SECRET` và thêm *Authorized redirect URI* `https://<DOMAIN>/google-callback`. Sinh viên đăng nhập lần đầu được tạo tài khoản với MSSV lấy từ email trường (ADR 0007).
 - Ngưỡng `MATCH_THRESHOLD_HIGH/LOW` phải chỉnh lại bằng `eval/run.py` trên ảnh lớp thật trước khi dùng chính thức.

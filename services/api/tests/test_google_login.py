@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.db import get_sessionmaker
 from app.models import AuditLog, User
 from app.services import google_auth
@@ -20,11 +20,16 @@ IDENTITIES = {
     "tok-student-school": GoogleIdentity("g-sv1", "sv001@st.school.edu", True, "st.school.edu"),
     "tok-consumer-fake-school": GoogleIdentity("g-evil", "sv002@st.school.edu", True, None),
     "tok-personal": GoogleIdentity("g-personal", "someone@gmail.com", True, None),
-    "tok-unverified": GoogleIdentity("g-unv", "sv3@school.edu", False, None),
+    "tok-unverified": GoogleIdentity("g-unv", "sv003@st.school.edu", False, None),
     "tok-new-school": GoogleIdentity(
         "g-new", "sv555@st.school.edu", True, "st.school.edu", "Nguyễn Văn Năm"
     ),
-    "tok-new-personal": GoogleIdentity("g-np", "newbie@gmail.com", True, None, "Trần Thị Mới"),
+    # "hd" may name the Workspace's primary domain instead of the student one
+    "tok-primary-hd": GoogleIdentity("g-hd", "sv003@st.school.edu", True, "school.edu"),
+    "tok-other-workspace": GoogleIdentity("g-ow", "sv004@st.school.edu", True, "evil.example"),
+    "tok-new-lecturer": GoogleIdentity("g-nl", "gv9@school.edu", True, "school.edu"),
+    "tok-fake-lecturer": GoogleIdentity("g-fl", "gv@school.edu", True, None),
+    "tok-admin": GoogleIdentity("g-adm", "admin@school.edu", True, None),
 }
 CRED = "x" * 20  # min length of GoogleCredentialIn
 
@@ -41,7 +46,6 @@ def fake_google(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(
         get_settings(), "google_client_id", "test-client.apps.googleusercontent.com"
     )
-    monkeypatch.setattr(get_settings(), "google_student_domains", "st.school.edu")
     yield
 
 
@@ -77,7 +81,7 @@ def code_flow(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
         sent.append(data)
         if data["code"] != CODE:
             raise InvalidGoogleToken("invalid_grant")
-        return {"id_token": CRED + "tok-personal", "access_token": "unused"}
+        return {"id_token": CRED + "tok-new-school", "access_token": "unused"}
 
     monkeypatch.setattr(get_settings(), "google_client_secret", "test-secret")
     monkeypatch.setattr(google_auth, "_post_token", post_token)
@@ -96,7 +100,7 @@ def test_code_flow_exchanges_and_verifies_then_signs_in(
     r = client.post(f"{API}/auth/google/code", json={"code": CODE, "redirect_uri": CALLBACK})
     assert r.status_code == 200, r.text
     credential = r.json()["credential"]
-    assert credential == CRED + "tok-personal"
+    assert credential == CRED + "tok-new-school"
     # the callback page as redirect URI, and the secret only ever goes to Google
     assert code_flow == [
         {
@@ -108,9 +112,9 @@ def test_code_flow_exchanges_and_verifies_then_signs_in(
         }
     ]
     assert "test-secret" not in r.text
-    # the credential then works like one from Google's own button (new Gmail -> sign-up hint)
+    # the credential then works like one from Google's own button
     r = client.post(f"{API}/auth/google", json={"credential": credential})
-    assert r.status_code == 200 and r.json()["signup"]["email"] == "someone@gmail.com"
+    assert r.status_code == 200 and r.json()["access_token"]
 
 
 def test_code_flow_rejects_a_bad_code(client: TestClient, code_flow: list[dict[str, str]]) -> None:
@@ -161,7 +165,9 @@ def test_lecturer_signs_in_by_matching_email_and_gets_linked(client, admin_heade
     assert me["email"] == "gv@school.edu" and me["google_linked"] is True
     assert client.get(f"{API}/classes", headers=h).status_code == 200
     # Linked by Google id from now on, even if the Google email changes later.
-    IDENTITIES["tok-lecturer-renamed"] = GoogleIdentity("g-lect", "new@else.com", True, None)
+    IDENTITIES["tok-lecturer-renamed"] = GoogleIdentity(
+        "g-lect", "new@school.edu", True, "school.edu"
+    )
     assert google(client, "tok-lecturer-renamed").status_code == 200
     db = get_sessionmaker()()
     assert db.scalar(select(AuditLog).where(AuditLog.action == "link_google")) is not None
@@ -174,75 +180,65 @@ def test_student_with_school_workspace_email_matches_student_code(client, admin_
     assert client.get(f"{API}/auth/me", headers=h).json()["student_code"] == "SV001"
 
 
-def test_school_domain_without_workspace_claim_cannot_claim_the_code(client, admin_headers) -> None:
+@pytest.mark.parametrize(
+    "key",
+    [
+        "tok-consumer-fake-school",  # school-looking address, no "hd" claim
+        "tok-other-workspace",
+        "tok-fake-lecturer",
+        "tok-unverified",
+        "tok-personal",
+        "tok-new-lecturer",  # lecturers are only added by an admin
+    ],
+)
+def test_only_real_school_accounts_get_in(client, admin_headers, key) -> None:
     setup_class(client, admin_headers)
-    # A consumer Google account using a school-looking address has no "hd" claim: it does not
-    # open SV002's account, and signing up cannot take that code either.
-    r = google(client, "tok-consumer-fake-school")
-    assert r.status_code == 200 and r.json()["access_token"] is None
-    assert r.json()["signup"]["email"] == "sv002@st.school.edu"
-    taken = signup(client, "tok-consumer-fake-school", "sv002")
-    assert taken.status_code == 409
-
-
-def test_unknown_or_unverified_google_account(client, admin_headers, monkeypatch) -> None:
-    setup_class(client, admin_headers)
-    assert google(client, "tok-unverified").status_code == 403
-    assert google(client, "not-a-token").status_code == 401
-    monkeypatch.setattr(get_settings(), "google_self_signup", False)
-    refused = google(client, "tok-personal")
+    refused = google(client, key)
     assert refused.status_code == 403
-    assert "someone@gmail.com" in refused.json()["detail"]  # says which Google account was used
-    assert signup(client, "tok-personal", "SV900").status_code == 403
+    assert "@st.school.edu" in refused.json()["detail"] or "@school.edu" in refused.json()["detail"]
     db = get_sessionmaker()()
     assert db.scalars(select(User).where(User.google_sub.is_not(None))).all() == []
     db.close()
 
 
-def signup(client: TestClient, key: str, code: str, name: str = "Người Mới"):  # type: ignore[no-untyped-def]
-    return client.post(
-        f"{API}/auth/google/signup",
-        json={"credential": CRED + key, "student_code": code, "full_name": name},
-    )
+def test_forged_token_is_refused(client) -> None:
+    assert google(client, "not-a-token").status_code == 401
 
 
-def test_new_google_account_signs_up_as_a_student(client, admin_headers) -> None:
+def test_workspace_primary_domain_and_admin_are_accepted(client, admin_headers) -> None:
     setup_class(client, admin_headers)
-    first = google(client, "tok-new-personal").json()
-    assert first["access_token"] is None
-    assert first["signup"] == {"email": "newbie@gmail.com", "full_name": "Trần Thị Mới"}
-    assert signup(client, "tok-new-personal", "bad code!").status_code == 422
-    r = signup(client, "tok-new-personal", "SV100", "Trần Thị Mới")
-    assert r.status_code == 201, r.text
-    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    h = bearer(google(client, "tok-primary-hd"))
+    assert client.get(f"{API}/auth/me", headers=h).json()["student_code"] == "SV003"
+    # Admins may use any Google account.
+    h = bearer(google(client, "tok-admin"))
+    assert client.get(f"{API}/auth/me", headers=h).json()["role"] == "admin"
+
+
+def test_linked_student_cannot_come_back_with_a_personal_address(client, admin_headers) -> None:
+    setup_class(client, admin_headers)
+    bearer(google(client, "tok-student-school"))
+    IDENTITIES["tok-left-school"] = GoogleIdentity("g-sv1", "me@gmail.com", True, None)
+    assert google(client, "tok-left-school").status_code == 403
+
+
+def test_new_school_account_is_created_from_its_email(client, admin_headers) -> None:
+    setup_class(client, admin_headers)
+    h = bearer(google(client, "tok-new-school"))
     me = client.get(f"{API}/auth/me", headers=h).json()
-    assert me["role"] == "student" and me["student_code"] == "SV100"
-    assert me["google_linked"] is True
+    assert me["role"] == "student" and me["google_linked"] is True
+    assert me["student_code"] == "SV555" and me["full_name"] == "Nguyễn Văn Năm"
     # No class by itself, and no lecturer rights.
     assert client.get(f"{API}/students/me/attendance", headers=h).json() == []
     assert client.get(f"{API}/classes", headers=h).status_code == 403
-    # From now on Google signs straight in; signing up again is refused.
-    assert bearer(google(client, "tok-new-personal"))
-    assert signup(client, "tok-new-personal", "SV101").status_code == 409
     db = get_sessionmaker()()
     assert db.scalar(select(AuditLog).where(AuditLog.action == "signup_google")) is not None
     db.close()
 
 
-def test_new_school_workspace_account_is_created_from_its_email(client, admin_headers) -> None:
-    setup_class(client, admin_headers)
-    # The code must match the school address when signing up that way...
-    assert signup(client, "tok-new-school", "SV556").status_code == 400
-    # ...and plain sign-in creates it right away.
-    h = bearer(google(client, "tok-new-school"))
-    me = client.get(f"{API}/auth/me", headers=h).json()
-    assert me["student_code"] == "SV555" and me["full_name"] == "Nguyễn Văn Năm"
-
-
 def test_disabled_account_is_told_so(client, admin_headers) -> None:
     setup_class(client, admin_headers)
     with get_sessionmaker()() as db:
-        db.execute(update(User).where(User.email == "sv1@school.edu").values(is_active=False))
+        db.execute(update(User).where(User.email == "sv001@st.school.edu").values(is_active=False))
         db.commit()
     r = google(client, "tok-student-school")
     assert r.status_code == 403 and "khoá" in r.json()["detail"]
@@ -251,9 +247,9 @@ def test_disabled_account_is_told_so(client, admin_headers) -> None:
 def test_password_sign_in_is_gone(client, admin_headers) -> None:
     """ADR 0006: Google is the only way in."""
     setup_class(client, admin_headers)
-    form = {"username": "sv1@school.edu", "password": "anything"}
+    form = {"username": "sv001@st.school.edu", "password": "anything"}
     assert client.post(f"{API}/auth/login", data=form).status_code in (404, 405)
-    h = login(client, "sv1@school.edu")
+    h = login(client, "sv001@st.school.edu")
     body = {"current_password": "a" * 8, "new_password": "b" * 8}
     assert client.post(f"{API}/auth/change-password", json=body, headers=h).status_code in (
         404,
@@ -297,9 +293,12 @@ def test_verify_token_rejects_bad_tokens(monkeypatch) -> None:
         google_auth.verify_token("t")
 
 
-def test_student_domains_tolerate_at_sign_and_spaces(monkeypatch) -> None:
-    monkeypatch.setattr(get_settings(), "google_student_domains", " @St.School.edu , b.edu,, ")
-    assert get_settings().student_domains == {"st.school.edu", "b.edu"}
+def test_school_domain_tolerates_at_sign_and_case() -> None:
+    assert Settings(student_email_domain=" @St.School.edu ").student_email("SV1") == (
+        "sv1@st.school.edu"
+    )
+    with pytest.raises(ValueError):
+        Settings(lecturer_email_domain="@")
 
 
 @pytest.mark.parametrize("key", ["tok-lecturer", "tok-student-school"])

@@ -182,7 +182,19 @@ def import_roster(
     semester_end: date,
 ) -> tuple[Class, list[ImportedAccount]]:
     """Create the class, missing student accounts and enrollments. Caller commits."""
-    domain = get_settings().student_email_domain
+    settings = get_settings()
+    codes = [s.student_code for s in roster.students]
+    existing = {
+        s.student_code: s
+        for s in db.scalars(select(Student).where(Student.student_code.in_(codes)))
+    }
+    new_emails = {settings.student_email(code): code for code in codes if code not in existing}
+    taken = db.scalars(select(User.email).where(User.email.in_(list(new_emails)))).all()
+    if taken:  # e.g. an admin who signs in with their own student address
+        raise RosterError(
+            "Email trường của các MSSV sau đang thuộc về tài khoản khác: "
+            + ", ".join(sorted(new_emails[e] for e in taken))
+        )
     cls = Class(
         course_code=course_code,
         name=name,
@@ -193,18 +205,13 @@ def import_roster(
     db.add(cls)
     db.flush()
 
-    codes = [s.student_code for s in roster.students]
-    existing = {
-        s.student_code: s
-        for s in db.scalars(select(Student).where(Student.student_code.in_(codes)))
-    }
     accounts: list[ImportedAccount] = []
     for s in roster.students:
         student = existing.get(s.student_code)
         created = student is None
         if student is None:
             user = User(
-                email=f"{s.student_code.lower()}@{domain}",
+                email=settings.student_email(s.student_code),
                 full_name=s.full_name,
                 role=Role.STUDENT,
             )
@@ -236,20 +243,14 @@ def add_student(
     *,
     student_code: str,
     full_name: str,
-    email: str | None,
     actor_id: int,
 ) -> ImportedAccount:
-    """Enroll one student in an existing class, creating the account if needed. Caller commits.
-
-    A lecturer may set the email of a *new* account only: changing an existing account's email
-    would let anyone who can add students take over that account through Google sign-in.
-    """
+    """Enroll one student in an existing class, creating the account if needed. Caller commits."""
     code = student_code.strip()
-    email = email.strip().lower() if email else None
     student = db.scalar(select(Student).where(func.lower(Student.student_code) == code.lower()))
     created = student is None
     if student is None:
-        login_email = email or f"{code.lower()}@{get_settings().student_email_domain}"
+        login_email = get_settings().student_email(code)
         if db.scalar(select(User.id).where(User.email == login_email)) is not None:
             raise AddStudentError("Email này đã thuộc về một tài khoản khác")
         user = User(email=login_email, full_name=full_name.strip(), role=Role.STUDENT)
@@ -258,11 +259,6 @@ def add_student(
         student = Student(user_id=user.id, student_code=code, full_name=full_name.strip())
         db.add(student)
         db.flush()
-    elif email and student.user.email != email:
-        raise AddStudentError(
-            f"Sinh viên {student.student_code} đã có tài khoản với email khác. "
-            "Thêm vào lớp không kèm email, rồi để sinh viên tự liên kết Google."
-        )
     enrolled = db.get(Enrollment, (cls.id, student.id))
     if enrolled is not None:
         raise AddStudentError(f"Sinh viên {student.student_code} đã có trong lớp")

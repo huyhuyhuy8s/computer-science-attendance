@@ -28,8 +28,8 @@ x-api-env: &api-env
   # Sign in with Google: empty client id = button hidden.
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-  GOOGLE_STUDENT_DOMAINS: ${GOOGLE_STUDENT_DOMAINS:-}
-  GOOGLE_SELF_SIGNUP: ${GOOGLE_SELF_SIGNUP:-true}
+  STUDENT_EMAIL_DOMAIN: ${STUDENT_EMAIL_DOMAIN:-student.hcmute.edu.vn}
+  LECTURER_EMAIL_DOMAIN: ${LECTURER_EMAIL_DOMAIN:-hcmute.edu.vn}
 
 services:
   postgres:

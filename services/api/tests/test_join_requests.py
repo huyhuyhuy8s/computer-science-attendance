@@ -21,8 +21,8 @@ def make_user(client: TestClient, admin: dict[str, str], email: str, role: str, 
 
 def test_join_request_flow(client: TestClient, admin_headers) -> None:
     class_id, lect = setup_class(client, admin_headers)
-    sv9 = make_user(client, admin_headers, "sv9@gmail.com", "student", student_code="SV009")
-    sv1 = login(client, "sv1@school.edu")
+    sv9 = make_user(client, admin_headers, "sv009@st.school.edu", "student", student_code="SV009")
+    sv1 = login(client, "sv001@st.school.edu")
     other = make_user(client, admin_headers, "gv2@school.edu", "lecturer")
 
     def listed(h: dict[str, str], q: str | None = None) -> list[dict]:
@@ -62,7 +62,7 @@ def test_join_request_flow(client: TestClient, admin_headers) -> None:
     assert join(sv9, "Em học nhóm 2").status_code == 201
     assert join(sv9).status_code == 409
     (req,) = pending()
-    assert req["student_code"] == "SV009" and req["email"] == "sv9@gmail.com"
+    assert req["student_code"] == "SV009" and req["email"] == "sv009@st.school.edu"
     assert req["message"] == "Em học nhóm 2"
     for h in (other, sv9):
         assert client.get(f"{API}/classes/{class_id}/join-requests", headers=h).status_code == 403

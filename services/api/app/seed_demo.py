@@ -9,17 +9,23 @@ from datetime import date, timedelta
 
 from sqlalchemy import select
 
+from app.core.config import get_settings
 from app.core.db import get_sessionmaker
 from app.models import Class, Enrollment, Role, Student, User
 
 
 def main() -> None:
+    settings = get_settings()
     db = get_sessionmaker()()
     if db.scalar(select(User).where(User.email == "admin@demo.edu")):
         print("Demo data already exists")
         return
     db.add(User(email="admin@demo.edu", full_name="Quản trị", role=Role.ADMIN))
-    lecturer = User(email="gv@demo.edu", full_name="Giảng viên Demo", role=Role.LECTURER)
+    lecturer = User(
+        email=f"gv.demo@{settings.lecturer_email_domain}",
+        full_name="Giảng viên Demo",
+        role=Role.LECTURER,
+    )
     db.add(lecturer)
     db.flush()
     cls = Class(
@@ -33,10 +39,11 @@ def main() -> None:
     db.add(cls)
     db.flush()
     for i in range(1, 6):
-        u = User(email=f"sv{i}@demo.edu", full_name=f"Sinh viên {i}", role=Role.STUDENT)
+        code = f"SV00{i}"
+        u = User(email=settings.student_email(code), full_name=f"Sinh viên {i}", role=Role.STUDENT)
         db.add(u)
         db.flush()
-        st = Student(user_id=u.id, student_code=f"SV00{i}", full_name=u.full_name)
+        st = Student(user_id=u.id, student_code=code, full_name=u.full_name)
         db.add(st)
         db.flush()
         db.add(Enrollment(class_id=cls.id, student_id=st.id))

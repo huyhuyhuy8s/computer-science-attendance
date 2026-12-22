@@ -51,13 +51,13 @@ def test_deletes_an_account_added_by_mistake(client, admin_headers) -> None:
 
 def test_student_without_attendance_goes_with_their_face_data(client, admin_headers) -> None:
     setup_class(client, admin_headers)
-    h = login(client, "sv1@school.edu")
+    h = login(client, "sv001@st.school.edu")
     assert client.post(f"{API}/students/me/consent", headers=h).status_code == 201
     files = [("files", (f"{n}.png", png([RED]), "image/png")) for n in range(3)]
     assert (
         client.post(f"{API}/students/me/face-enrollment", headers=h, files=files).status_code == 202
     )
-    uid = user_id(client, admin_headers, "sv1@")
+    uid = user_id(client, admin_headers, "sv001@")
 
     assert delete(client, admin_headers, uid).status_code == 204
     with get_sessionmaker()() as db:
@@ -84,7 +84,7 @@ def test_refuses_accounts_with_classes_or_attendance(client, admin_headers) -> N
         assert st is not None
         db.add(AttendanceRecord(session_id=sess["id"], student_id=st.id, status="absent"))
         db.commit()
-    r = delete(client, admin_headers, user_id(client, admin_headers, "sv2@"))
+    r = delete(client, admin_headers, user_id(client, admin_headers, "sv002@"))
     assert r.status_code == 409 and "khoá" in r.json()["detail"]
 
     me = client.get(f"{API}/auth/me", headers=admin_headers).json()["id"]
@@ -94,8 +94,8 @@ def test_refuses_accounts_with_classes_or_attendance(client, admin_headers) -> N
 
 def test_only_admins_delete(client, admin_headers) -> None:
     _, gv = setup_class(client, admin_headers)
-    sv3 = user_id(client, admin_headers, "sv3@")
-    for h in (gv, login(client, "sv4@school.edu")):
+    sv3 = user_id(client, admin_headers, "sv003@")
+    for h in (gv, login(client, "sv004@st.school.edu")):
         assert delete(client, h, sv3).status_code == 403
     with get_sessionmaker()() as db:
         assert db.get(User, sv3) is not None
@@ -117,6 +117,6 @@ def test_admin_creates_a_class_by_hand_for_a_lecturer(client, admin_headers) -> 
     r = client.post(f"{API}/classes", headers=admin_headers, json=body)
     assert r.status_code == 201
     # Only an active lecturer can be picked.
-    sv1 = user_id(client, admin_headers, "sv1@")
+    sv1 = user_id(client, admin_headers, "sv001@")
     r = client.post(f"{API}/classes", headers=admin_headers, json=body | {"lecturer_id": sv1})
     assert r.status_code == 400

@@ -19,6 +19,8 @@ os.environ["FACE_ENGINE"] = "fake"
 os.environ["STORAGE_BACKEND"] = "local"
 os.environ["STORAGE_LOCAL_DIR"] = tempfile.mkdtemp(prefix="attendance-test-")
 os.environ["JWT_SECRET"] = "test-secret-that-is-at-least-32-bytes-long"
+os.environ["STUDENT_EMAIL_DOMAIN"] = "st.school.edu"
+os.environ["LECTURER_EMAIL_DOMAIN"] = "school.edu"
 os.environ["MATCH_THRESHOLD_HIGH"] = "0.9"
 os.environ["MATCH_THRESHOLD_LOW"] = "0.6"
 

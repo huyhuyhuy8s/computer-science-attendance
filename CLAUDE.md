@@ -7,7 +7,8 @@ File này là luật chung cho mọi người và mọi AI coding assistant (Cla
 - Giảng viên chụp/tải ảnh lớp lên web, hệ thống nhận diện khuôn mặt và **đề xuất** danh sách có mặt; giảng viên xác nhận rồi chốt.
 - Một **buổi học (session)** có thể có **nhiều lượt điểm danh (round)** để ghi nhận sinh viên đi trễ.
 - Vai trò: `admin`, `lecturer`, `student`.
-- Gmail chưa có tài khoản được tự tạo tài khoản **sinh viên** (hỏi MSSV, không lấy MSSV đã có chủ); sinh viên xin tham gia lớp đang mở nhận yêu cầu và chỉ vào lớp khi giảng viên duyệt (ADR 0005).
+- Sinh viên đăng nhập bằng `MSSV@student.hcmute.edu.vn`, giảng viên bằng email `@hcmute.edu.vn` do admin thêm (ADR 0007). Sinh viên xin tham gia lớp đang mở nhận yêu cầu và chỉ vào lớp khi giảng viên duyệt (ADR 0005).
+- Bản fork này đang chuyển sang sinh viên **tự điểm danh** trên điện thoại (ADR 0008) và buổi học **tự mở, tự đóng** theo lịch (ADR 0009). Hai ADR đó thắng khi mâu thuẫn với §4 và §5. Thuật ngữ: `GLOSSARY.md`.
 
 ## 2. Cấu trúc repo
 

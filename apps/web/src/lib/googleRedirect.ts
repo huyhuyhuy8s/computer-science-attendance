@@ -6,16 +6,14 @@
  * A popup cannot hand the code back: Google's sign-in pages send Cross-Origin-Opener-Policy,
  * which cuts the popup off from the page that opened it (window.opener is null on return, and
  * the popup looks "closed" at once). So the whole page goes to Google and comes back to
- * /google-callback, which finishes the sign-in and leaves what the login page must show
- * (the sign-up form, or an error) in sessionStorage.
+ * /google-callback, which finishes the sign-in and leaves any error for the login page in
+ * sessionStorage.
  */
 
-import { type GoogleSignup, exchangeGoogleCode, loginWithGoogle } from "@/lib/api";
+import { exchangeGoogleCode, loginWithGoogle } from "@/lib/api";
 
 const STATE_KEY = "att_google_state";
-const RESULT_KEY = "att_google_result";
-
-export type GoogleResult = { signup?: GoogleSignup; error?: string };
+const ERROR_KEY = "att_google_error";
 
 export function callbackUrl(): string {
   return `${window.location.origin}/google-callback`;
@@ -38,8 +36,8 @@ export function startGoogleSignIn(clientId: string): void {
   window.location.assign(url.toString());
 }
 
-function leave(result: GoogleResult | null): void {
-  if (result) sessionStorage.setItem(RESULT_KEY, JSON.stringify(result));
+function leave(error?: string): void {
+  if (error) sessionStorage.setItem(ERROR_KEY, error);
   window.location.replace("/login");
 }
 
@@ -49,29 +47,23 @@ export async function finishGoogleSignIn(query: URLSearchParams): Promise<void> 
   sessionStorage.removeItem(STATE_KEY);
   const code = query.get("code");
   const error = query.get("error");
-  if (error === "access_denied") return leave(null); // closed the chooser or refused
+  if (error === "access_denied") return leave(); // closed the chooser or refused
   // A code we did not ask for (state missing or different) is never used: login CSRF.
   if (error || !code || !expected || query.get("state") !== expected) {
-    return leave({ error: "Đăng nhập Google không thành công, vui lòng thử lại" });
+    return leave("Đăng nhập Google không thành công, vui lòng thử lại");
   }
   try {
     const credential = await exchangeGoogleCode(code, callbackUrl());
-    const signup = await loginWithGoogle(credential);
-    if (signup) return leave({ signup });
+    await loginWithGoogle(credential);
     window.location.replace("/");
   } catch (err) {
-    leave({ error: err instanceof Error ? err.message : "Đăng nhập Google thất bại" });
+    leave(err instanceof Error ? err.message : "Đăng nhập Google thất bại");
   }
 }
 
-/** On /login: what the callback left to show, once. */
-export function takeGoogleResult(): GoogleResult | null {
-  const raw = sessionStorage.getItem(RESULT_KEY);
-  sessionStorage.removeItem(RESULT_KEY);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as GoogleResult;
-  } catch {
-    return null;
-  }
+/** On /login: the error the callback left to show, once. */
+export function takeGoogleError(): string | null {
+  const error = sessionStorage.getItem(ERROR_KEY);
+  sessionStorage.removeItem(ERROR_KEY);
+  return error;
 }
