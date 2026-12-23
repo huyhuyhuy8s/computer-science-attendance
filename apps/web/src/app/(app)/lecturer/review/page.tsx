@@ -64,35 +64,10 @@ export default async function ReviewPage() {
   return (
     <>
       <PageTitle title="Cần duyệt" />
-      {reviewCount(review) > 0 && (
-        <nav aria-label="Loại việc" className="flex flex-wrap gap-2">
-          {[
-            ["unconfirmed", "Buổi trống", unconfirmed.length],
-            ["flagged", "Đáng ngờ", flagged.length],
-            ["leave", "Xin nghỉ", leave.length],
-            ["appeals", "Khiếu nại", appeals.length],
-            ["joins", "Vào lớp", joins.length],
-            ["scans", "Khuôn mặt", scans.length],
-          ].map(
-            ([id, label, count]) =>
-              Boolean(count) && (
-                <a
-                  key={id}
-                  href={`#${id}`}
-                  className="flex min-h-11 items-center gap-1.5 rounded-full border border-input px-4 text-sm hover:bg-accent"
-                >
-                  {label} <span className="font-semibold tabular-nums">{count}</span>
-                </a>
-              ),
-          )}
-        </nav>
-      )}
-      {reviewCount(review) === 0 && (
-        <Nothing>Không có việc nào đang chờ. Điểm danh đáng ngờ, đơn nghỉ và khiếu nại sẽ hiện ở đây.</Nothing>
-      )}
+      {reviewCount(review) === 0 && <Nothing>Không có việc nào đang chờ.</Nothing>}
 
       {unconfirmed.length > 0 && (
-        <Section id="unconfirmed" title="Buổi học không có ai điểm danh">
+        <Section title="Buổi học không có ai điểm danh">
           <ul className="divide-y rounded-2xl bg-card px-4">
             {unconfirmed.map(({ session, className }) => (
               <li key={session.id}>
@@ -104,7 +79,7 @@ export default async function ReviewPage() {
       )}
 
       {flagged.length > 0 && (
-        <Section id="flagged" title="Điểm danh đáng ngờ">
+        <Section title="Điểm danh đáng ngờ">
           <ul className="space-y-3">
             {flagged.map(({ checkIn, session, className, student }) => (
               <Row
@@ -133,7 +108,7 @@ export default async function ReviewPage() {
       )}
 
       {leave.length > 0 && (
-        <Section id="leave" title="Đơn xin nghỉ">
+        <Section title="Đơn xin nghỉ">
           <ul className="space-y-3">
             {leave.map(({ request, slot, exception, className, student }) => {
               const meeting = meetingOn(slot, request.onDate, exception ?? undefined);
@@ -171,7 +146,7 @@ export default async function ReviewPage() {
       )}
 
       {appeals.length > 0 && (
-        <Section id="appeals" title="Khiếu nại">
+        <Section title="Khiếu nại">
           <ul className="space-y-3">
             {appeals.map(({ appeal, session, className, student, current }) => (
               <Row
@@ -225,7 +200,7 @@ export default async function ReviewPage() {
       )}
 
       {joins.length > 0 && (
-        <Section id="joins" title="Xin tham gia lớp">
+        <Section title="Xin tham gia lớp">
           <ul className="space-y-3">
             {joins.map(({ request, className, student }) => (
               <Row key={request.id} student={student} detail={<p>{className}</p>}>
@@ -240,10 +215,7 @@ export default async function ReviewPage() {
       )}
 
       {scans.length > 0 && (
-        <Section id="scans" title="Khuôn mặt mới quét">
-          <p className="text-sm text-muted-foreground">
-            Đối chiếu ảnh với sinh viên tại lớp. Ảnh bị xoá sau khi xác minh.
-          </p>
+        <Section title="Khuôn mặt mới quét">
           <ul className="grid gap-3 lg:grid-cols-2">
             {scans.map(({ scan, student, hasPhoto }) => (
               <Row

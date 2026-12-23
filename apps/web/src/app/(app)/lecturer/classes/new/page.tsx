@@ -12,19 +12,20 @@ export const metadata: Metadata = { title: "Tạo lớp" };
 export default async function NewClassPage() {
   await requireRole("lecturer", "admin");
   return (
-    <div className="grid gap-10 lg:grid-cols-2">
+    <div className="mx-auto max-w-lg space-y-8">
       <section className="space-y-6">
-        <PageTitle title="Tạo lớp từ Excel" detail="Tên lớp, học kỳ và sinh viên được đọc từ file." />
+        <PageTitle title="Tạo lớp" />
         <ActionForm action={createClassAction} submit="Tạo lớp">
           <Field>
-            <FieldLabel htmlFor="file">Danh sách điểm danh (.xls, .xlsx)</FieldLabel>
+            <FieldLabel htmlFor="file">File Excel “Danh sách điểm danh” của phòng đào tạo</FieldLabel>
             <Input id="file" name="file" type="file" accept=".xls,.xlsx" required />
-            <FieldDescription>File “DANH SÁCH ĐIỂM DANH” xuất từ phòng đào tạo</FieldDescription>
           </Field>
         </ActionForm>
       </section>
-      <section className="space-y-6">
-        <h2 className="text-24 font-semibold">Hoặc nhập tay</h2>
+      <details className="space-y-6">
+        <summary className="flex min-h-11 cursor-pointer items-center font-medium text-primary">
+          Không có file? Nhập tay
+        </summary>
         <ActionForm action={createClassAction} submit="Tạo lớp" variant="outline">
           <Field>
             <FieldLabel htmlFor="name">Tên lớp</FieldLabel>
@@ -52,10 +53,10 @@ export default async function NewClassPage() {
               rows={6}
               placeholder={"2600001, Nguyễn Văn An\n2600002, Trần Thị Bình"}
             />
-            <FieldDescription>Mỗi dòng một sinh viên: MSSV, họ tên. Có thể dán từ Excel.</FieldDescription>
+            <FieldDescription>Mỗi dòng: MSSV, họ tên</FieldDescription>
           </Field>
         </ActionForm>
-      </section>
+      </details>
     </div>
   );
 }

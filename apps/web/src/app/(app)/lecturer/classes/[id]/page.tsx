@@ -37,10 +37,7 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
   const rows = await attendance(sessions);
   return (
     <>
-      <PageTitle
-        title={cls.name}
-        detail={`${cls.courseCode}, ${cls.semester}, kết thúc ${formatDate(cls.semesterEnd)}`}
-      >
+      <PageTitle title={cls.name}>
         <Button
           variant="outline"
           size="lg"
@@ -51,11 +48,10 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
         </Button>
         <ActionButton
           variant="default"
-          size="lg"
           action={openSessionAction.bind(null, cls.id)}
-          confirm="Mở điểm danh ngay bây giờ cho lớp này? Dùng cho buổi học ngoài lịch."
+          confirm="Mở điểm danh ngay bây giờ cho lớp này?"
         >
-          Mở buổi ngoài lịch
+          Mở điểm danh
         </ActionButton>
       </PageTitle>
       <Tabs defaultValue="sessions">

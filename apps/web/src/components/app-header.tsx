@@ -83,7 +83,7 @@ export function AppHeader({ user, waiting }: Props) {
       </a>
       <header className="sticky top-0 z-20 border-b bg-background">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:gap-8 sm:px-6">
-          <Link href={nav[0].href} aria-label="Điểm danh HCMUTE, về trang chính">
+          <Link href={nav[0].href} aria-label="Điểm danh, về trang chính">
             <Brand />
           </Link>
           <nav className="flex gap-1 max-md:hidden" aria-label="Chính">

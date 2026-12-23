@@ -5,13 +5,14 @@ import { Button } from "@cone-labs/design/button";
 import { Field, FieldLabel } from "@cone-labs/design/field";
 import { Input } from "@cone-labs/design/input";
 import { useState, useSyncExternalStore } from "react";
+import { BIG_BUTTON } from "@components/link-button";
 import { authClient } from "@lib/auth-client";
 
 /**
  * Arriving from the QR code there is nothing to type, only to confirm: opening a link alone never
- * signs anyone in. `help` explains where codes come from, for people who typed the address.
+ * signs anyone in.
  */
-export function LinkPhoneForm({ help }: { help: React.ReactNode }) {
+export function LinkPhoneForm() {
   const scanned = useSyncExternalStore(
     () => () => {},
     () => window.location.hash.slice(1),
@@ -71,11 +72,15 @@ export function LinkPhoneForm({ help }: { help: React.ReactNode }) {
             </Alert>
           )}
         </div>
-        <Button type="submit" size="lg" className="h-16 w-full rounded-2xl text-xl font-semibold" loading={busy}>
+        <Button type="submit" size="lg" className={BIG_BUTTON} loading={busy}>
           Kết nối
         </Button>
       </form>
-      {!scanned && help}
+      {!scanned && (
+        <p className="text-muted-foreground">
+          Lấy mã: đăng nhập trang này trên máy tính, mở menu tài khoản, chọn “Kết nối điện thoại”.
+        </p>
+      )}
     </>
   );
 }

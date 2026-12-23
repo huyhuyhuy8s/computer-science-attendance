@@ -5,13 +5,12 @@ import { CheckIcon } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import { encode } from "uqr";
 import { phoneCodeAction, phoneLinkedAction } from "@app/(app)/student/phone/actions";
-import { LinkButton } from "@components/link-button";
 
 type Made = Awaited<ReturnType<typeof phoneCodeAction>>;
 type State = "waiting" | "linked" | "expired";
 
 /** Made in the browser on arrival, not while rendering: loading a page must not create codes. */
-export function PhoneCode({ page }: { page: string }) {
+export function PhoneCode() {
   const [made, setMade] = useState<Made | null>(null);
   const [state, setState] = useState<State>("waiting");
   const [pending, start] = useTransition();
@@ -37,60 +36,33 @@ export function PhoneCode({ page }: { page: string }) {
 
   if (state === "linked")
     return (
-      <div className="space-y-6" aria-live="polite">
-        <div className="flex items-center gap-4">
-          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
-            <CheckIcon className="size-8" strokeWidth={2.5} aria-hidden />
-          </span>
-          <div>
-            <p className="text-2xl font-semibold">Đã kết nối điện thoại</p>
-            <p className="text-muted-foreground">Làm tiếp trên điện thoại. Bạn có thể đóng trang này.</p>
-          </div>
-        </div>
-        <LinkButton href="/student" size="lg" variant="outline" className="h-12">
-          Về trang chính
-        </LinkButton>
+      <p className="flex items-center gap-4 text-xl font-semibold" aria-live="polite">
+        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
+          <CheckIcon className="size-8" strokeWidth={2.5} aria-hidden />
+        </span>
+        Đã kết nối. Làm tiếp trên điện thoại.
+      </p>
+    );
+  if (!made || state === "expired")
+    return (
+      <div className="grid aspect-square w-full max-w-xs place-items-center rounded-2xl bg-card" aria-live="polite">
+        <Button size="lg" loading={pending} onClick={make}>
+          Tạo mã mới
+        </Button>
       </div>
     );
+  const page = `${window.location.origin}/link-phone`;
   return (
-    <div className="space-y-6">
-      <ol className="list-decimal space-y-2 pl-5">
-        <li>Mở camera của điện thoại và quét mã này.</li>
-        <li>Bấm vào đường dẫn hiện ra, rồi bấm “Kết nối”.</li>
-      </ol>
-      <div className="w-full max-w-xs space-y-4" aria-live="polite">
-        {made && state === "waiting" ? (
-          // After "#", so the code never reaches a server log.
-          <QrCode text={`${page}#${made.code}`} />
-        ) : (
-          <div className="grid aspect-square place-items-center rounded-2xl bg-card p-6 text-center">
-            {state === "expired" ? "Mã đã hết hạn. Hãy tạo mã mới." : "Đang tạo mã…"}
-          </div>
-        )}
-        {made && state === "waiting" && (
-          <p className="text-center text-muted-foreground">
-            Dùng một lần, hết hạn lúc {made.until}. Đừng gửi cho người khác.
-          </p>
-        )}
-      </div>
-      {made && state === "waiting" && (
-        <p>
-          Không quét được? Vào <strong className="break-all">{page.replace("https://", "")}</strong> trên điện thoại và
-          nhập{" "}
-          <strong className="text-xl tracking-widest whitespace-nowrap">
-            {made.code.slice(0, 4)}-{made.code.slice(4)}
-          </strong>
-        </p>
-      )}
-      <Button
-        size="lg"
-        variant={state === "expired" ? "default" : "outline"}
-        className="h-12"
-        loading={pending}
-        onClick={make}
-      >
-        Tạo mã mới
-      </Button>
+    <div className="max-w-xs space-y-4">
+      {/* After "#", so the code never reaches a server log. */}
+      <QrCode text={`${page}#${made.code}`} />
+      <p className="text-sm text-muted-foreground">
+        Hoặc mở <span className="break-all text-foreground">{page.replace("https://", "")}</span> và nhập{" "}
+        <strong className="tracking-widest whitespace-nowrap text-foreground">
+          {made.code.slice(0, 4)}-{made.code.slice(4)}
+        </strong>
+        . Đừng gửi mã cho ai.
+      </p>
     </div>
   );
 }

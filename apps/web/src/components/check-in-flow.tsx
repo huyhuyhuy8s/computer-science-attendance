@@ -1,23 +1,20 @@
 "use client";
 
 import { Button } from "@cone-labs/design/button";
-import { CheckIcon, CircleAlertIcon, MapPinIcon, ScanFaceIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CircleAlertIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 import { beginWalkUpAction } from "@app/check-in/actions";
-import { beginCheckInAction } from "@app/(app)/student/check-in/[id]/actions";
+import { beginCheckInAction } from "@app/(app)/student/actions";
 import { CameraScreen } from "@components/camera-screen";
-import { LinkButton } from "@components/link-button";
-import { ON_STAGE } from "@components/stage";
+import { CheckInResult } from "@components/check-in-result";
+import { BIG_BUTTON } from "@components/link-button";
 import type { AttendanceStatus } from "@lib/attendance";
 import { upload } from "@lib/camera";
 import type { ScanStep, Turn } from "@lib/face";
-import { FLAG_LABEL, STATUS_LABEL } from "@lib/labels";
-import { formatClock } from "@lib/time";
-import type { Flag } from "@db/schema";
 
 type Result = {
   status: AttendanceStatus;
-  flags: Flag[];
   at: string;
   name?: string;
   className?: string;
@@ -47,26 +44,16 @@ function locate(): Promise<Where> {
   });
 }
 
-type Props = {
-  /** The signed-in student's session. Without one: whoever it is, recognised by face (ADR 0013). */
-  sessionId?: string;
-  /** The student already pressed "Điểm danh" on the page before. */
-  startNow?: boolean;
-  /** No class is taking attendance; only known up front without an account. */
-  noClass?: boolean;
-  /** Above and below the start button; out of the way once there is a result. */
-  before?: React.ReactNode;
-  after?: React.ReactNode;
-};
-
-export function CheckInFlow({ sessionId, startNow = false, noClass = false, before, after }: Props) {
-  const [starting, setStarting] = useState(startNow);
+/** One button. With a session: the signed-in student's. Without: whoever it is, by face (ADR 0013). */
+export function CheckInFlow({ sessionId }: { sessionId?: string }) {
+  const router = useRouter();
+  const [starting, setStarting] = useState(false);
   const [scan, setScan] = useState<Scan | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
   const steps = useMemo<ScanStep[]>(() => (scan ? ["front", scan.turn] : []), [scan]);
 
-  const start = useCallback(async () => {
+  async function start() {
     setStarting(true);
     setError(null);
     try {
@@ -79,15 +66,7 @@ export function CheckInFlow({ sessionId, startNow = false, noClass = false, befo
     } finally {
       setStarting(false);
     }
-  }, [sessionId]);
-
-  const started = useRef(false);
-  useEffect(() => {
-    if (!startNow || started.current) return;
-    started.current = true;
-    window.history.replaceState(null, "", window.location.pathname); // a reload doesn't start again
-    void start();
-  }, [startNow, start]);
+  }
 
   async function send(photos: Partial<Record<ScanStep, Blob>>) {
     if (!scan) return;
@@ -100,6 +79,7 @@ export function CheckInFlow({ sessionId, startNow = false, noClass = false, befo
       });
       navigator.vibrate?.([40, 60, 40]);
       setResult(saved);
+      if (sessionId) router.refresh();
     } catch (e) {
       setError((e as Error).message);
     }
@@ -115,116 +95,29 @@ export function CheckInFlow({ sessionId, startNow = false, noClass = false, befo
         onCancel={() => setScan(null)}
       />
     );
-  if (result) return <Outcome result={result} onDone={sessionId ? undefined : () => setResult(null)} />;
+  if (result)
+    return (
+      <div className="space-y-8">
+        <CheckInResult {...result} at={new Date(result.at)} />
+        {!sessionId && (
+          <Button size="lg" variant="outline" className="h-14 w-full text-lg" onClick={() => setResult(null)}>
+            Xong
+          </Button>
+        )}
+      </div>
+    );
   return (
-    <div className="space-y-8">
-      {before}
+    <div className="space-y-4">
       {error && (
         <div role="alert" className="flex gap-3 rounded-xl bg-stage-late p-4 text-signal-foreground">
           <CircleAlertIcon className="size-6 shrink-0" aria-hidden />
-          <div className="space-y-1">
-            <p>{error}</p>
-            <p>Vẫn không được? Báo giảng viên để được điểm danh tay.</p>
-          </div>
+          <p>{error}</p>
         </div>
       )}
-      {noClass && !error ? (
-        <div className="space-y-1 rounded-2xl border border-stage-line p-5">
-          <p className="text-xl font-semibold">Chưa có lớp nào mở điểm danh</p>
-          <p className="text-stage-muted">
-            Điểm danh mở trước giờ học 30 phút. Trang này tự cập nhật, bạn không cần tải lại.
-          </p>
-        </div>
-      ) : (
-        <>
-          {!error && (
-            <ul className="space-y-4">
-              {[
-                { Icon: MapPinIcon, text: "Cho phép vị trí để biết bạn đang ở trường. Toạ độ không được lưu." },
-                { Icon: ScanFaceIcon, text: "Cho phép camera, nhìn thẳng, rồi quay mặt theo mũi tên." },
-              ].map(({ Icon, text }) => (
-                <li key={text} className="flex items-center gap-4">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-full bg-stage-line">
-                    <Icon className="size-6" aria-hidden />
-                  </span>
-                  {text}
-                </li>
-              ))}
-            </ul>
-          )}
-          <Button
-            size="lg"
-            className={`h-16 w-full rounded-2xl text-xl font-semibold ${ON_STAGE.primary}`}
-            loading={starting}
-            onClick={() => void start()}
-          >
-            {starting ? "Đang kiểm tra vị trí" : error ? "Thử lại" : "Điểm danh"}
-          </Button>
-        </>
-      )}
-      {after}
+      <Button size="lg" className={BIG_BUTTON} loading={starting} onClick={() => void start()}>
+        {error ? "Thử lại" : "Điểm danh"}
+      </Button>
+      {error && <p className="text-center text-muted-foreground">Vẫn không được? Báo giảng viên điểm danh tay.</p>}
     </div>
-  );
-}
-
-function Outcome({ result, onDone }: { result: Result; onDone?: () => void }) {
-  const { status, flags } = result;
-  const flagged = status === "flagged";
-  const Icon = flagged ? CircleAlertIcon : CheckIcon;
-  return (
-    <div className="space-y-8" aria-live="polite">
-      <div className="text-center">
-        <span
-          className={`mx-auto grid size-28 place-items-center rounded-full text-signal-foreground ${status === "present" ? "bg-signal" : "bg-stage-late"}`}
-        >
-          <Icon className="size-16" strokeWidth={2.5} aria-hidden />
-        </span>
-        {result.name && <p className="mt-5 text-2xl font-semibold text-balance">{result.name}</p>}
-        <p className={`${result.name ? "mt-1" : "mt-5"} text-4xl font-semibold tracking-tight`}>
-          {STATUS_LABEL[status]}
-        </p>
-        {result.className && <p className="mt-2 text-lg">{result.className}</p>}
-        <p className="mt-1 text-lg text-stage-muted">Điểm danh lúc {formatClock(new Date(result.at))}</p>
-      </div>
-      <ul className="space-y-3 border-t border-stage-line pt-6">
-        <Checked ok={!flags.includes("location_uncertain")}>
-          {flags.includes("location_uncertain") ? FLAG_LABEL.location_uncertain : "Đang ở trường"}
-        </Checked>
-        <Checked ok={!flags.includes("face_borderline")}>
-          {flags.includes("face_borderline") ? FLAG_LABEL.face_borderline : "Đúng khuôn mặt đã đăng ký"}
-        </Checked>
-        {flags
-          .filter((f) => f !== "location_uncertain" && f !== "face_borderline")
-          .map((f) => (
-            <Checked key={f} ok={false}>
-              {FLAG_LABEL[f]}
-            </Checked>
-          ))}
-      </ul>
-      <p className="text-center text-stage-muted">
-        {flagged
-          ? "Đã ghi nhận. Giảng viên sẽ xem lại rồi mới tính, bạn không cần làm gì thêm."
-          : "Xong rồi, bạn có thể đóng trang này."}
-      </p>
-      {onDone ? (
-        <Button size="lg" className={`h-14 w-full text-lg ${ON_STAGE.quiet}`} onClick={onDone}>
-          Xong
-        </Button>
-      ) : (
-        <LinkButton href="/student" size="lg" className={`h-14 w-full text-lg ${ON_STAGE.quiet}`}>
-          Về trang chính
-        </LinkButton>
-      )}
-    </div>
-  );
-}
-
-function Checked({ ok, children }: { ok: boolean; children: React.ReactNode }) {
-  const Icon = ok ? CheckIcon : CircleAlertIcon;
-  return (
-    <li className="flex items-center gap-3">
-      <Icon className={`size-5 shrink-0 ${ok ? "text-signal" : "text-stage-late"}`} aria-hidden />
-      <span>{children}</span>
-    </li>
   );
 }

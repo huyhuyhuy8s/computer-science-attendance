@@ -138,11 +138,8 @@ export function FaceCapture({
       </div>
       <div className="mt-2 space-y-1" aria-live="polite">
         <p className="text-2xl font-semibold">{!ready ? "Đang mở camera…" : (prompt?.text ?? "Đang kiểm tra…")}</p>
-        <p className="min-h-12 text-stage-muted">{hint ?? (step ? "Giữ khuôn mặt trong khung" : "Mất vài giây")}</p>
+        <p className="min-h-12 text-stage-muted">{hint}</p>
       </div>
-      <p className="text-sm text-stage-muted tabular-nums">
-        Bước {Math.min(index + 1, steps.length)} trên {steps.length}
-      </p>
     </div>
   );
 }

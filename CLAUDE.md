@@ -93,6 +93,7 @@ Dữ liệu khuôn mặt là dữ liệu cá nhân nhạy cảm (Luật Bảo v�
 - Mọi page và server action bắt đầu bằng `requireRole(...)`.
 - Đổi schema: sửa `src/db/schema.ts` rồi `npm run db:generate`. Migration tự chạy khi server khởi động; không sửa migration đã merge.
 - Giao diện ưu tiên điện thoại (sinh viên điểm danh trên điện thoại).
+- Giữ giao diện thật đơn giản (KISS, YAGNI): mỗi màn hình một việc chính, ít bước nhất có thể; không khẩu hiệu, không biểu đồ trang trí, không lặp lại thông tin đã có ở màn hình khác.
 
 ## 8. Kiểm thử
 
