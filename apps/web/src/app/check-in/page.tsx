@@ -27,8 +27,8 @@ export default async function WalkUpPage() {
         </div>
         {phone ? <CheckInFlow /> : <p className="text-lg">Hãy mở trang này trên điện thoại để điểm danh.</p>}
         <p className="border-t border-stage-line pt-6 text-stage-muted">
-          Lần đầu dùng? Đăng ký khuôn mặt một lần bằng email trường, trên máy tính nào có camera cũng được. Điện thoại
-          này không cần thêm tài khoản trường.
+          Lần đầu dùng? Đăng nhập bằng email trường trên máy tính, chọn “Quét bằng điện thoại” rồi quét mã QR. Điện
+          thoại này không cần thêm tài khoản trường.
         </p>
       </div>
     </main>

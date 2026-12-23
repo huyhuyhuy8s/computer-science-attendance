@@ -14,6 +14,8 @@ ty. Phiên đăng nhập cũ lại chỉ dài 7 ngày, tức là gần như tu�
 
 - Sinh viên đăng nhập Google của trường ở bất kỳ trình duyệt nào (thường là máy tính), lấy mã 8 ký tự rồi nhập
   trên điện thoại ở `/link-phone`. Điện thoại có phiên riêng, không cần tài khoản Google nào.
+- Máy tính hiện mã QR chứa đường dẫn kèm mã; quét xong vẫn phải bấm “Kết nối”. Mã nằm sau dấu `#` nên không vào log
+  máy chủ. Nhập tay vẫn được. Vẽ QR bằng `uqr` (MIT, không kéo theo thư viện nào).
 - Mã dùng một lần, hết hạn sau 10 phút, chỉ lưu dạng băm. Mỗi lần kết nối ghi `audit_logs`.
 - Phiên của sinh viên dài 180 ngày (một học kỳ). Giảng viên và admin vẫn phải đăng nhập lại sau 7 ngày, vì họ
   xem được dữ liệu của cả lớp. Khoá tài khoản vẫn kết thúc mọi phiên ngay.

@@ -27,6 +27,13 @@ export function CheckInCard({ home, now }: { home: Home; now: Date }) {
         <LinkButton href="/student/face" size="lg" className={BIG}>
           <ScanFaceIcon className="size-6" /> Quét khuôn mặt
         </LinkButton>
+        <LinkButton
+          href="/student/phone"
+          size="lg"
+          className={`mt-3 h-14 w-full text-lg max-md:hidden ${ON_STAGE.quiet}`}
+        >
+          Quét bằng điện thoại
+        </LinkButton>
       </Panel>
     );
 

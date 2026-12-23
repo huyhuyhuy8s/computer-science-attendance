@@ -4,12 +4,21 @@ import { Alert, AlertDescription } from "@cone-labs/design/alert";
 import { Button } from "@cone-labs/design/button";
 import { Field, FieldLabel } from "@cone-labs/design/field";
 import { Input } from "@cone-labs/design/input";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { authClient } from "@lib/auth-client";
 
 export function LinkPhoneForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  // From the QR code. Still needs a tap, so opening a link alone never signs anyone in.
+  useEffect(() => {
+    const code = window.location.hash.slice(1);
+    if (!code || !input.current) return;
+    input.current.value = code;
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
 
   async function link(code: string) {
     setBusy(true);
@@ -35,6 +44,7 @@ export function LinkPhoneForm() {
       <Field>
         <FieldLabel htmlFor="code">Mã 8 ký tự</FieldLabel>
         <Input
+          ref={input}
           id="code"
           name="code"
           required

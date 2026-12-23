@@ -68,7 +68,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="text-muted-foreground">
             Điện thoại đang dùng tài khoản Google công ty?{" "}
             <Link href="/link-phone" className="font-medium text-primary underline underline-offset-4">
-              Đăng nhập bằng mã
+              Kết nối qua máy tính
             </Link>
           </p>
           <dl className="space-y-4">

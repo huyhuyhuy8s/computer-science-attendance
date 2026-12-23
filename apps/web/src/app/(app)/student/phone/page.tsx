@@ -12,9 +12,9 @@ export default async function PhonePage() {
     <div className="max-w-xl space-y-8">
       <PageTitle
         title="Kết nối điện thoại"
-        detail="Đăng nhập trên điện thoại bằng mã, không cần thêm tài khoản Google của trường vào máy. Làm một lần, dùng cả học kỳ."
+        detail="Đăng nhập trên điện thoại mà không cần thêm tài khoản Google của trường vào máy. Làm một lần, dùng cả học kỳ."
       />
-      <PhoneCode address={`${new URL(env().APP_URL).host}/link-phone`} />
+      <PhoneCode page={`${new URL(env().APP_URL).origin}/link-phone`} />
     </div>
   );
 }
