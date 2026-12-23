@@ -223,7 +223,7 @@ export async function walkUpCheckIn(input: { token: string; front: Blob; turned:
   // The same answer for a stranger, an unclear photo and a student without class now: it tells nobody who is enrolled.
   if (!match)
     throw new UserError(
-      "Không nhận ra bạn trong các lớp đang mở điểm danh. Hãy quét lại ở chỗ sáng hơn. Nếu chưa đăng ký khuôn mặt, hãy đăng nhập để đăng ký.",
+      "Không nhận ra bạn trong các lớp đang mở điểm danh. Hãy quét lại ở chỗ sáng hơn. Nếu chưa đăng ký khuôn mặt, hãy đăng ký một lần bằng email trường, trên máy tính cũng được.",
     );
 
   const mine = roster.filter((r) => r.student.id === match.id);
