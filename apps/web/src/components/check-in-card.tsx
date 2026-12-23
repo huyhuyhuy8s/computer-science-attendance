@@ -70,7 +70,7 @@ export function CheckInCard({ home, now }: { home: Home; now: Date }) {
     return (
       <Panel title={cls.name} detail={detail}>
         <CheckInWindow session={session} now={now} />
-        <LinkButton href={`/student/check-in/${session.id}`} size="lg" className={`mt-4 md:hidden ${BIG}`}>
+        <LinkButton href={`/student/check-in/${session.id}?start=1`} size="lg" className={`mt-4 md:hidden ${BIG}`}>
           <ScanFaceIcon className="size-6" /> Điểm danh
         </LinkButton>
         <div className="space-y-4 pt-4 max-md:hidden">

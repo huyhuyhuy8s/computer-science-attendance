@@ -21,7 +21,6 @@ export const POST = upload(async (request) => {
     status: attendanceStatus(session, { checkIn: saved }),
     flags: saved.flags,
     at: saved.at,
-    faceScore: saved.faceScore,
     name,
     className,
   });

@@ -4,6 +4,36 @@
 
 html {
   scroll-padding-block: 5rem 6rem;
+  /* Controls answer a tap themselves; the browser's grey flash on top looks like a glitch. */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+@layer base {
+  a,
+  button,
+  [role="button"] {
+    /* No waiting for a second tap. */
+    touch-action: manipulation;
+  }
+  button,
+  [role="button"] {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  a:active,
+  button:active {
+    opacity: 0.85;
+  }
+}
+
+/* iPhones zoom into fields with smaller text and stay zoomed. */
+@media (pointer: coarse) {
+  input:not([type="radio"], [type="checkbox"]),
+  textarea,
+  select {
+    font-size: 1rem !important;
+  }
 }
 
 /* The stage: one dark panel per screen for what is happening now. Everything around it stays quiet. */

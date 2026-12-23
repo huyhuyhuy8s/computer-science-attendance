@@ -10,7 +10,9 @@ import { studentHome } from "@server/student-home";
 
 export const metadata: Metadata = { title: "Điểm danh" };
 
-export default async function CheckInPage({ params }: { params: Promise<{ id: string }> }) {
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ start?: string }> };
+
+export default async function CheckInPage({ params, searchParams }: Props) {
   const student = await requireRole("student");
   const { id } = await params;
   const { current, scanned } = await studentHome(student);
@@ -27,7 +29,7 @@ export default async function CheckInPage({ params }: { params: Promise<{ id: st
           </p>
         </div>
         {phone ? (
-          <CheckInFlow sessionId={id} />
+          <CheckInFlow sessionId={id} startNow={Boolean((await searchParams).start)} />
         ) : (
           <p className="text-lg">Hãy mở trang này trên điện thoại để điểm danh.</p>
         )}

@@ -9,7 +9,7 @@ import { appeal, askForLeave, cancelLeave } from "@server/requests";
 
 export async function giveConsentAction(): Promise<void> {
   await giveConsent(await requireRole("student"));
-  redirect("/student/face");
+  redirect("/student/face?start=1");
 }
 
 export async function withdrawConsentAction(): Promise<ActionResult> {

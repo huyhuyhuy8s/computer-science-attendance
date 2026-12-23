@@ -28,6 +28,5 @@ export const POST = studentUpload({ name: "check-in", perMinute: 10 }, async (st
     status: attendanceStatus(session, { checkIn: saved }),
     flags: saved.flags,
     at: saved.at,
-    faceScore: saved.faceScore,
   });
 });

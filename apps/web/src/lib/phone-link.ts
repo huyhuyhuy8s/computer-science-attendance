@@ -5,7 +5,7 @@ import { setSessionCookie } from "better-auth/cookies";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@db";
-import { users } from "@db/schema";
+import { faceScans, users } from "@db/schema";
 import { MINUTE } from "@lib/time";
 import { audit } from "@server/audit";
 
@@ -41,7 +41,7 @@ export const phoneLink = () =>
           const session = await internalAdapter.createSession(student.id);
           await setSessionCookie(ctx, { session, user: student });
           await audit(db(), { actor: student, action: "link_phone", entity: "user", entityId: student.id });
-          return ctx.json({ ok: true });
+          return ctx.json({ registered: (await db().$count(faceScans, eq(faceScans.studentId, student.id))) > 0 });
         },
       ),
     },

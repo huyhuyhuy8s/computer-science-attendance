@@ -1,12 +1,15 @@
 import { Alert, AlertDescription } from "@cone-labs/design/alert";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Brand } from "@components/brand";
 import { GoogleButton } from "@components/google-button";
+import { InAppNotice } from "@components/in-app-notice";
 import { LinkButton } from "@components/link-button";
 import { schoolDomains } from "@lib/auth";
 import { currentUser, HOME } from "@lib/current-user";
+import { isInAppBrowser } from "@lib/device";
 import { googleConfigured } from "@lib/env";
 import type { SignInError } from "@lib/school-accounts";
 
@@ -46,6 +49,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <section className="flex flex-col justify-center gap-8 p-6 sm:p-12">
         <div className="w-full max-w-sm space-y-6 lg:mx-auto">
           <h2 className="text-2xl font-semibold">Đăng nhập</h2>
+          {isInAppBrowser((await headers()).get("user-agent")) && <InAppNotice />}
           {message && (
             <Alert variant="destructive">
               <AlertDescription>{message}</AlertDescription>

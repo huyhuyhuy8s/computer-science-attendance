@@ -191,6 +191,8 @@ const openSessions = (at: Date) =>
     .where(and(eq(sessions.state, "open"), gt(sessions.closesAt, at)))
     .orderBy(asc(sessions.startsAt));
 
+export const anyClassOpen = async () => (await openSessions(new Date())).length > 0;
+
 /** Location is checked before the camera opens; the signed token carries the outcome. */
 export async function startWalkUp(where: z.infer<typeof position>) {
   const verdict = locationVerdict(env().CAMPUS_BOUNDS, where);
