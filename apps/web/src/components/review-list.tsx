@@ -53,6 +53,9 @@ function Response({ id }: { id: string }) {
   );
 }
 
+/** More new faces than this start folded: after registration day there can be a whole class. */
+const FEW = 3;
+
 /** Everything waiting for the lecturer in one list, most urgent first. */
 export function ReviewList({ review }: { review: Review }) {
   const { flagged, leave, appeals, joins, scans, unconfirmed } = review;
@@ -175,11 +178,11 @@ export function ReviewList({ review }: { review: Review }) {
         ))}
       </ul>
       {scans.length > 0 && (
-        <details>
+        <details open={scans.length <= FEW}>
           <summary className="flex min-h-11 cursor-pointer items-center font-medium text-primary">
             Khuôn mặt mới quét ({scans.length})
           </summary>
-          <ul className="grid gap-3 pt-2 lg:grid-cols-2">
+          <ul className="space-y-3 pt-2">
             {scans.map(({ scan, student, hasPhoto }) => (
               <Row
                 key={student.id}

@@ -9,8 +9,8 @@ import { QrCode } from "@components/qr-code";
 type Made = Awaited<ReturnType<typeof phoneCodeAction>>;
 type State = "waiting" | "linked" | "expired";
 
-/** Made in the browser on arrival, not while rendering: loading a page must not create codes. */
-export function PhoneCode() {
+/** Made in the browser, not while rendering: loading a page must not create codes. `onRequest`: only after a click. */
+export function PhoneCode({ onRequest = false }: { onRequest?: boolean }) {
   const [made, setMade] = useState<Made | null>(null);
   const [state, setState] = useState<State>("waiting");
   const [pending, start] = useTransition();
@@ -19,7 +19,9 @@ export function PhoneCode() {
       setMade(await phoneCodeAction());
       setState("waiting");
     });
-  useEffect(make, []);
+  useEffect(() => {
+    if (!onRequest) make();
+  }, [onRequest]);
 
   useEffect(() => {
     if (!made || state !== "waiting") return;
@@ -42,6 +44,12 @@ export function PhoneCode() {
         </span>
         Đã kết nối. Làm tiếp trên điện thoại.
       </p>
+    );
+  if (!made && onRequest)
+    return (
+      <Button size="lg" variant="outline" className="min-h-11" loading={pending} onClick={make}>
+        Hiện mã QR
+      </Button>
     );
   if (!made || state === "expired")
     return (

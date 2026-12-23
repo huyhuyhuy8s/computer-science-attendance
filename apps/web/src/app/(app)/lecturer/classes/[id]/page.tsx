@@ -29,7 +29,9 @@ import { classSchedules, meetingsBetween } from "@server/timetable";
 
 export const metadata: Metadata = { title: "Lớp" };
 
-export default async function ClassPage({ params }: { params: Promise<{ id: string }> }) {
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> };
+
+export default async function ClassPage({ params, searchParams }: Props) {
   const user = await requireRole("lecturer", "admin");
   const cls = await findClass(user, (await params).id);
   if (!cls) notFound();
@@ -54,7 +56,7 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
           Mở điểm danh
         </ActionButton>
       </PageTitle>
-      <Tabs defaultValue="sessions">
+      <Tabs defaultValue={(await searchParams).tab === "timetable" ? "timetable" : "sessions"}>
         <TabsList>
           <TabsTrigger value="sessions">Sổ điểm danh</TabsTrigger>
           <TabsTrigger value="timetable">Lịch và cài đặt</TabsTrigger>
@@ -62,51 +64,54 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
         <TabsContent value="sessions" className="pt-6">
           <Students cls={cls} sessions={sessions} rows={rows} />
         </TabsContent>
-        <TabsContent value="timetable" className="space-y-8 pt-6">
-          <Timetable cls={cls} />
+        <TabsContent
+          value="timetable"
+          className="grid items-start gap-8 pt-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12"
+        >
+          <div className="min-w-0 space-y-8">
+            <Timetable cls={cls} />
+          </div>
           <Section title="Cài đặt">
-            <div className="max-w-md">
-              <ActionForm
-                key={`${cls.onTimeMinutes} ${cls.closeMinutes} ${cls.allowJoinRequests}`}
-                action={updateSettingsAction.bind(null, cls.id)}
-                submit="Lưu cài đặt"
-              >
-                <Field>
-                  <FieldLabel htmlFor="onTimeMinutes">Tính đi trễ sau (phút)</FieldLabel>
-                  <Input
-                    id="onTimeMinutes"
-                    name="onTimeMinutes"
-                    type="number"
-                    min={0}
-                    max={240}
-                    required
-                    defaultValue={cls.onTimeMinutes}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="closeMinutes">Đóng điểm danh sau (phút)</FieldLabel>
-                  <Input
-                    id="closeMinutes"
-                    name="closeMinutes"
-                    type="number"
-                    min={0}
-                    max={240}
-                    required
-                    defaultValue={cls.closeMinutes}
-                  />
-                  <FieldDescription>Tính từ giờ bắt đầu. Áp dụng cho các buổi mở sau khi lưu.</FieldDescription>
-                </Field>
-                <label className="flex min-h-11 items-center gap-3">
-                  <input
-                    type="checkbox"
-                    name="allowJoinRequests"
-                    defaultChecked={cls.allowJoinRequests}
-                    className="size-5 accent-primary"
-                  />
-                  Cho sinh viên ngoài danh sách xin tham gia
-                </label>
-              </ActionForm>
-            </div>
+            <ActionForm
+              key={`${cls.onTimeMinutes} ${cls.closeMinutes} ${cls.allowJoinRequests}`}
+              action={updateSettingsAction.bind(null, cls.id)}
+              submit="Lưu cài đặt"
+            >
+              <Field>
+                <FieldLabel htmlFor="onTimeMinutes">Tính đi trễ sau (phút)</FieldLabel>
+                <Input
+                  id="onTimeMinutes"
+                  name="onTimeMinutes"
+                  type="number"
+                  min={0}
+                  max={240}
+                  required
+                  defaultValue={cls.onTimeMinutes}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="closeMinutes">Đóng điểm danh sau (phút)</FieldLabel>
+                <Input
+                  id="closeMinutes"
+                  name="closeMinutes"
+                  type="number"
+                  min={0}
+                  max={240}
+                  required
+                  defaultValue={cls.closeMinutes}
+                />
+                <FieldDescription>Tính từ giờ bắt đầu. Áp dụng cho các buổi mở sau khi lưu.</FieldDescription>
+              </Field>
+              <label className="flex min-h-11 items-center gap-3">
+                <input
+                  type="checkbox"
+                  name="allowJoinRequests"
+                  defaultChecked={cls.allowJoinRequests}
+                  className="size-5 accent-primary"
+                />
+                Cho sinh viên ngoài danh sách xin tham gia
+              </label>
+            </ActionForm>
           </Section>
         </TabsContent>
       </Tabs>

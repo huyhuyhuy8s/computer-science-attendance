@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@cone-labs/design/dropdown-menu";
 import { ThemeSwitcher, type ThemeSwitcherValue } from "@cone-labs/design/theme-switcher";
-import { ChartLineIcon, CircleUserRoundIcon, LogOutIcon, UserCogIcon } from "lucide-react";
+import { ChartLineIcon, CircleUserRoundIcon, LogOutIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -80,11 +80,6 @@ export function AppHeader({ user }: Props) {
                 <p className="text-sm text-muted-foreground">{ROLE_LABEL[user.role]}</p>
               </div>
               <DropdownMenuSeparator />
-              {user.role === "student" && (
-                <DropdownMenuItem className="min-h-11 pl-2" render={<Link href="/student/account" />}>
-                  <UserCogIcon /> Tài khoản
-                </DropdownMenuItem>
-              )}
               <DropdownMenuItem className="min-h-11 pl-2" render={<Link href="/evaluation" />}>
                 <ChartLineIcon /> Đánh giá kỹ thuật
               </DropdownMenuItem>

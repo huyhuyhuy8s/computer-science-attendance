@@ -9,7 +9,7 @@ import { meetingsBetween } from "@server/timetable";
 export type Current = { cls: Class; session: Session; row: AttendanceRow };
 export type Upcoming = { cls: Class; meeting: Meeting; opensAt: Date };
 
-/** The session to check in to now, if any, and the meetings of the next four weeks. */
+/** Sessions taking check-ins now, and the meetings of the next four weeks, over all classes. */
 export async function studentHome(student: User, now = new Date()) {
   const classes = await studentClasses(student.id);
   const byId = new Map(classes.map((c) => [c.id, c]));
@@ -24,9 +24,9 @@ export async function studentHome(student: User, now = new Date()) {
     .flatMap((session): Current[] => {
       const row = rows.get(session.id)?.[0];
       return row ? [{ cls: byId.get(session.classId)!, session, row }] : [];
-    });
-  // One that still needs a check-in comes before one that is done.
-  const current = open.find((o) => !o.row.checkIn) ?? open[0] ?? null;
+    })
+    // One that still needs a check-in comes first.
+    .toSorted((a, b) => Number(Boolean(a.row.checkIn)) - Number(Boolean(b.row.checkIn)));
   const upcoming: Upcoming[] = meetings
     .filter((m) => m.change !== "cancelled" && m.startsAt > now)
     .map((meeting) => ({
@@ -34,7 +34,7 @@ export async function studentHome(student: User, now = new Date()) {
       meeting,
       opensAt: new Date(meeting.startsAt.getTime() - OPENS_EARLY),
     }));
-  return { classes, scanned: Boolean(scan), current, upcoming };
+  return { classes, scan: scan ?? null, open, upcoming };
 }
 
 export type HistoryEntry = { cls: Class; session: Session; row: AttendanceRow };
