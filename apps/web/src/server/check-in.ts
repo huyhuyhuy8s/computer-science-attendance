@@ -1,5 +1,5 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
-import { and, count, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, isNotNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@db";
 import {
@@ -11,11 +11,12 @@ import {
   photoSightings,
   sessions,
   type User,
+  users,
 } from "@db/schema";
 import { locationVerdict } from "@lib/campus";
 import { env } from "@lib/env";
-import { matchFaces, poseMatches, similarity, type Turn } from "@lib/face";
-import { MINUTE } from "@lib/time";
+import { identify, matchFaces, poseMatches, similarity, type Turn } from "@lib/face";
+import { formatClock, MINUTE } from "@lib/time";
 import { MIN_FACE_QUALITY, thresholds } from "@lib/thresholds";
 import { UserError } from "@lib/user-error";
 import { audit } from "@server/audit";
@@ -27,6 +28,7 @@ import { requireSession } from "@server/sessions";
  * wrong side doesn't pass and the browser can't pick its own side. */
 
 const CHALLENGE_LIFETIME = 5 * MINUTE;
+const EXPIRED = "Phiên quét mặt đã hết hạn, hãy bắt đầu lại";
 
 const sign = (payload: string) =>
   createHmac("sha256", env().AUTH_SECRET).update(`check-in:${payload}`).digest("base64url");
@@ -37,7 +39,7 @@ export function newChallenge(studentId: string, sessionId: string, now = Date.no
   return { token: `${payload}.${sign(payload)}`, turn };
 }
 
-function readChallenge(token: string, studentId: string, sessionId: string): Turn {
+function readChallenge(token: string): { turn: Turn; student: string; session: string } {
   const cut = token.lastIndexOf(".");
   const given = Buffer.from(token.slice(cut + 1));
   const expected = Buffer.from(sign(token.slice(0, cut)));
@@ -46,12 +48,10 @@ function readChallenge(token: string, studentId: string, sessionId: string): Tur
     given.length !== expected.length ||
     !timingSafeEqual(given, expected) ||
     Number(expires) < Date.now() ||
-    student !== studentId ||
-    session !== sessionId ||
     (turn !== "left" && turn !== "right")
   )
-    throw new UserError("Phiên quét mặt đã hết hạn, hãy bắt đầu lại");
-  return turn;
+    throw new UserError(EXPIRED);
+  return { turn, student, session };
 }
 
 /** The session, if this student can check in to it right now. */
@@ -83,13 +83,24 @@ export const position = z.object({
   accuracy: coordinate(0, Number.MAX_VALUE),
 });
 
+/** The front face, once the second photo shows the same person turned the way they were asked to. */
+async function liveFace(frontPhoto: Blob, turnedPhoto: Blob, turn: Turn) {
+  const [front, turned] = await Promise.all([analyzeSelfie(frontPhoto), analyzeSelfie(turnedPhoto)]);
+  if (!poseMatches("front", front, front.pitch) || !poseMatches(turn, turned, front.pitch))
+    throw new UserError("Ảnh chưa đúng hướng, hãy quét lại");
+  if (similarity(front.embedding, turned.embedding) < thresholds().low)
+    throw new UserError("Hai ảnh không giống cùng một người, hãy quét lại");
+  return front;
+}
+
 export async function checkIn(
   student: User,
   sessionId: string,
   input: { token: string; position: z.infer<typeof position>; front: Blob; turned: Blob; deviceId: string },
 ): Promise<CheckIn> {
   const at = new Date(); // before the face check: waiting for it must not make anyone late
-  const turn = readChallenge(input.token, student.id, sessionId);
+  const { turn, ...of } = readChallenge(input.token);
+  if (of.student !== student.id || of.session !== sessionId) throw new UserError(EXPIRED);
   await checkInSession(student, sessionId, at);
   const flags: Flag[] = [];
 
@@ -97,12 +108,8 @@ export async function checkIn(
   if (where === "off_campus") throw new UserError("Bạn đang ở ngoài trường. Hãy điểm danh khi đã đến lớp.");
   if (where === "uncertain") flags.push("location_uncertain");
 
-  const [front, turned] = await Promise.all([analyzeSelfie(input.front), analyzeSelfie(input.turned)]);
+  const front = await liveFace(input.front, input.turned, turn);
   const { high, low } = thresholds();
-  if (!poseMatches("front", front, front.pitch) || !poseMatches(turn, turned, front.pitch))
-    throw new UserError("Ảnh chưa đúng hướng, hãy quét lại");
-  if (similarity(front.embedding, turned.embedding) < low)
-    throw new UserError("Hai ảnh không giống cùng một người, hãy quét lại");
 
   const known = await templatesOf([student.id, ...(await classmatesOf(student.id))], front.modelVersion);
   const own = known.get(student.id);
@@ -113,7 +120,22 @@ export async function checkIn(
   if (score < high) flags.push("face_borderline");
   const otherScore = Math.max(-1, ...[...known.values()].map((k) => similarity(front.embedding, k)));
   if (otherScore >= high) flags.push("resembles_classmate");
+  return record(student.id, sessionId, {
+    at,
+    flags,
+    deviceId: input.deviceId,
+    faceScore: score,
+    otherScore: known.size ? otherScore : null,
+  });
+}
 
+/** Saves a check-in that passed every check. */
+async function record(
+  studentId: string,
+  sessionId: string,
+  found: Pick<CheckIn, "at" | "deviceId" | "faceScore" | "otherScore"> & { flags: Flag[] },
+): Promise<CheckIn> {
+  const flags = [...found.flags];
   return db().transaction(async (tx) => {
     // Locks the session: two students on one phone at the same moment still see each other.
     const [session] = await tx.select().from(sessions).where(eq(sessions.id, sessionId)).for("update");
@@ -124,8 +146,8 @@ export async function checkIn(
       .where(
         and(
           eq(checkIns.sessionId, sessionId),
-          eq(checkIns.deviceId, input.deviceId),
-          ne(checkIns.studentId, student.id),
+          eq(checkIns.deviceId, found.deviceId),
+          ne(checkIns.studentId, studentId),
         ),
       );
     if (others.length) flags.push("shared_device");
@@ -139,15 +161,12 @@ export async function checkIn(
     const [saved] = await tx
       .insert(checkIns)
       .values({
+        ...found,
         sessionId,
-        studentId: student.id,
-        at,
+        studentId,
         flags,
         state: flags.length ? "flagged" : "accepted",
-        deviceId: input.deviceId,
-        faceScore: score,
-        otherScore: known.size ? otherScore : null,
-        checkMs: Date.now() - at.getTime(),
+        checkMs: Date.now() - found.at.getTime(),
       })
       .onConflictDoNothing()
       .returning();
@@ -157,6 +176,73 @@ export async function checkIn(
       await tx.update(sessions).set({ state: "closed" }).where(eq(sessions.id, sessionId));
     return saved;
   });
+}
+
+/* Check-in without an account (ADR 0013): the face alone says who it is, searched only among the
+ * students of classes that are open right now. */
+
+const ANYONE = "anyone";
+
+const openSessions = (at: Date) =>
+  db()
+    .select({ session: sessions, cls: classes })
+    .from(sessions)
+    .innerJoin(classes, eq(classes.id, sessions.classId))
+    .where(and(eq(sessions.state, "open"), gt(sessions.closesAt, at)))
+    .orderBy(asc(sessions.startsAt));
+
+/** Location is checked before the camera opens; the signed token carries the outcome. */
+export async function startWalkUp(where: z.infer<typeof position>) {
+  const verdict = locationVerdict(env().CAMPUS_BOUNDS, where);
+  if (verdict === "off_campus") throw new UserError("Bạn đang ở ngoài trường. Hãy điểm danh khi đã đến lớp.");
+  if (!(await openSessions(new Date())).length) throw new UserError("Hiện không có lớp nào đang mở điểm danh.");
+  return newChallenge(ANYONE, verdict);
+}
+
+export function readWalkUp(token: string) {
+  const { turn, student, session } = readChallenge(token);
+  if (student !== ANYONE) throw new UserError(EXPIRED);
+  return { turn, uncertain: session !== "on_campus" };
+}
+
+export async function walkUpCheckIn(input: { token: string; front: Blob; turned: Blob; deviceId: string }) {
+  const at = new Date();
+  const { turn, uncertain } = readWalkUp(input.token);
+  const front = await liveFace(input.front, input.turned, turn);
+
+  const open = await openSessions(at);
+  const roster = await db()
+    .selectDistinct({ sessionId: sessions.id, student: users })
+    .from(sessions)
+    .innerJoin(enrollments, eq(enrollments.classId, sessions.classId))
+    .innerJoin(users, and(eq(users.id, enrollments.studentId), eq(users.isActive, true)))
+    .where(and(eq(sessions.state, "open"), gt(sessions.closesAt, at)));
+  const gallery = await templatesOf([...new Set(roster.map((r) => r.student.id))], front.modelVersion);
+  const { high, margin } = thresholds();
+  const match = identify(front.embedding, gallery, high, margin);
+  // The same answer for a stranger, an unclear photo and a student without class now: it tells nobody who is enrolled.
+  if (!match)
+    throw new UserError(
+      "Không nhận ra bạn trong các lớp đang mở điểm danh. Hãy quét lại ở chỗ sáng hơn. Nếu chưa đăng ký khuôn mặt, hãy đăng nhập để đăng ký.",
+    );
+
+  const mine = roster.filter((r) => r.student.id === match.id);
+  const done = await db().select().from(checkIns).where(eq(checkIns.studentId, match.id));
+  const sessionsOfMatch = open.filter((o) => mine.some((m) => m.sessionId === o.session.id));
+  const next = sessionsOfMatch.find((o) => !done.some((d) => d.sessionId === o.session.id));
+  const { name } = mine[0].student;
+  if (!next) {
+    const last = done.find((d) => d.sessionId === sessionsOfMatch[0]?.session.id);
+    throw new UserError(`${name} đã điểm danh${last ? ` lúc ${formatClock(last.at)}` : ""} rồi.`);
+  }
+  const saved = await record(match.id, next.session.id, {
+    at,
+    flags: uncertain ? ["location_uncertain"] : [],
+    deviceId: input.deviceId,
+    faceScore: match.score,
+    otherScore: match.second,
+  });
+  return { saved, session: next.session, name, className: next.cls.name };
 }
 
 export async function decideCheckIn(user: User, checkInId: string, approve: boolean): Promise<void> {

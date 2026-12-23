@@ -25,21 +25,32 @@ function withinLimit(key: string, max: number): boolean {
   return calls.length < max;
 }
 
+type Limit = { name: string; perMinute: number };
+
+export function limit(key: string, perMinute: number): void {
+  if (!withinLimit(key, perMinute)) throw new UserError("Bạn thao tác quá nhanh, hãy đợi một phút");
+}
+
 /** For the camera screens' uploads: signed-in student, same site, limited rate, JSON errors. */
-export function studentUpload(
-  limit: { name: string; perMinute: number },
+export const studentUpload = (
+  { name, perMinute }: Limit,
   handle: (student: User, form: FormData, request: Request) => Promise<Response>,
-) {
+) =>
+  upload(async (request) => {
+    const student = await currentUser();
+    if (student?.role !== "student") return Response.json({ message: "Hãy đăng nhập lại" }, { status: 401 });
+    limit(`${name} ${student.id}`, perMinute);
+    return handle(student, await request.formData(), request);
+  });
+
+/** Same site, a sane size, and a UserError as JSON. The handler decides who may do this. */
+export function upload(handle: (request: Request) => Promise<Response>) {
   return async (request: Request): Promise<Response> => {
     const fail = (status: number, message: string) => Response.json({ message }, { status });
     if (request.headers.get("origin") !== new URL(env().APP_URL).origin) return fail(403, "Yêu cầu không hợp lệ");
-    const student = await currentUser();
-    if (student?.role !== "student") return fail(401, "Hãy đăng nhập lại");
-    if (!withinLimit(`${limit.name} ${student.id}`, limit.perMinute))
-      return fail(429, "Bạn thao tác quá nhanh, hãy đợi một phút");
     if (Number(request.headers.get("content-length") ?? 0) > 6 * MAX_IMAGE_BYTES) return fail(413, "Ảnh quá lớn");
     try {
-      return await handle(student, await request.formData(), request);
+      return await handle(request);
     } catch (error) {
       if (error instanceof UserError) return fail(400, error.message);
       throw error;

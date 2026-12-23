@@ -64,6 +64,23 @@ export function selfieFace(faces: Face[]): Face | "none" | "several" {
   return second && area(second) > area(first) / 3 ? "several" : first;
 }
 
+/**
+ * Whose face this is, or null when nobody fits well enough or two people fit about equally. The
+ * second rule costs almost no honest student and removes nearly every mix-up (docs/evaluation).
+ */
+export function identify(
+  face: number[],
+  gallery: Map<string, number[]>,
+  threshold: number,
+  margin: number,
+): { id: string; score: number; second: number | null } | null {
+  const [best, next] = [...gallery]
+    .map(([id, known]) => ({ id, score: similarity(face, known) }))
+    .toSorted((a, b) => b.score - a.score);
+  if (!best || best.score < threshold || (next && best.score - next.score < margin)) return null;
+  return { ...best, second: next?.score ?? null };
+}
+
 /** Who appears in one photo: best scores first, each face and each student used once. */
 export function matchFaces(faces: number[][], gallery: Map<string, number[]>, threshold: number): Map<string, number> {
   const pairs = faces

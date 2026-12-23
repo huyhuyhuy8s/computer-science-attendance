@@ -27,6 +27,8 @@ const schema = z.object({
    *  Chosen on Vietnamese faces, see docs/evaluation. */
   MATCH_THRESHOLD_HIGH: z.coerce.number().min(0).max(1).default(0.45),
   MATCH_THRESHOLD_LOW: z.coerce.number().min(0).max(1).default(0.35),
+  /** Without an account, the best match must beat the second best by this much. */
+  MATCH_MARGIN: z.coerce.number().min(0).max(1).default(0.1),
   /** Where check-in is allowed: south,west,north,east. Default: 1 Võ Văn Ngân (OpenStreetMap). */
   CAMPUS_BOUNDS: z
     .string()

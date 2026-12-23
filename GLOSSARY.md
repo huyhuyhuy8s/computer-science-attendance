@@ -36,6 +36,10 @@ _Avoid_: Lesson, class
 A student recording their own attendance at a session from their phone. Its time, compared with the session's scheduled start, decides whether they are present or late.
 _Avoid_: Registration, scan
 
+**Walk-up Check-in**:
+A check-in made without signing in: the face alone tells which student it is, among the classes open at that moment.
+_Avoid_: Anonymous check-in, guest check-in
+
 **Flagged Check-in**:
 A check-in with something suspicious about it, set aside for the lecturer to review.
 _Avoid_: Failed check-in, rejected check-in

@@ -19,7 +19,7 @@ export default async function FacePage() {
         <PageTitle title="Đăng ký khuôn mặt" detail="Hệ thống cần sự đồng ý của bạn trước khi quét." />
         <dl className="space-y-4">
           {[
-            ["Dùng để làm gì", "Chỉ để điểm danh các lớp bạn học."],
+            ["Dùng để làm gì", "Chỉ để điểm danh các lớp bạn học, kể cả khi bạn không đăng nhập."],
             [
               "Lưu những gì",
               "Dãy số mô tả khuôn mặt, và một ảnh giữ tối đa 14 ngày để giảng viên đối chiếu tại lớp rồi xoá.",

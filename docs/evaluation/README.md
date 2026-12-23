@@ -14,14 +14,16 @@ Bản tương tác: trang `/evaluation` của ứng dụng. Số liệu gốc:
 | Bước quay đầu có đo đúng không? | Sai số 8,3°, vì nghiêng đầu bị hiểu là quay | Đo theo đường nối hai mắt, còn 4,5° |
 | Ảnh in có vượt được bước đó không? | Có, 55% nếu nghiêng ảnh ở gần | Đòi quay 23°, còn 8% |
 | Có nên thêm mạng chống giả mạo không? | Không. Bỏ lọt 80% ảnh giả khi BPCER 1% | Không thêm, ghi rõ giới hạn |
+| Bỏ đăng nhập, để hệ thống tự nhận ra người có an toàn không? | Có, nếu chỉ tìm trong lớp đang mở: 0 trên 177.000 bị nhầm sang bạn khác | Điểm danh không cần tài khoản |
 | Cả lớp vào cùng lúc có chịu được không? | 13,8 ảnh/giây trên CPU, tăng 86% nhờ bộ tìm mặt 320 px | Đổi cấu hình |
 
-Đóng góp chính không phải mô hình, vốn dùng lại, mà là **đo đúng bối cảnh sử dụng rồi sửa sản phẩm theo kết quả**. Năm quyết
-định ở cột phải đều được đổi vì số liệu ([ADR 0011](../adr/0011-nguong-va-goc-quay-theo-thuc-nghiem.md)).
+Đóng góp chính không phải mô hình, vốn dùng lại, mà là **đo đúng bối cảnh sử dụng rồi sửa sản phẩm theo kết quả**
+([ADR 0013](../adr/0013-diem-danh-khong-can-dang-nhap.md), [ADR 0011](../adr/0011-nguong-va-goc-quay-theo-thuc-nghiem.md)).
 
 ## 1. Bài toán và quy trình xử lý
 
-Sinh viên tự điểm danh trên điện thoại. Đây là bài toán **xác thực 1:1** (so với chính tài khoản đó), kèm hai phép so
+Sinh viên tự điểm danh trên điện thoại. Khi đã đăng nhập, đây là bài toán **xác thực 1:1** (so với chính tài khoản đó).
+Khi không đăng nhập, đây là **nhận dạng 1:N tập mở** trong các lớp đang mở (mục 3.7). Ngoài ra có hai phép so
 trong phạm vi lớp: khuôn mặt đăng ký có trùng bạn cùng lớp không, và ảnh lớp có ai. Hai loại lỗi có giá khác nhau:
 
 - **Nhận nhầm** (FMR): người khác điểm danh hộ được. Hỏng mục đích của hệ thống.
@@ -180,6 +182,26 @@ Tải khép kín 15 giây mỗi mức, gửi thẳng vào dịch vụ nhận di�
 Một lượt điểm danh gửi khoảng 8 ảnh, nên máy phục vụ được chừng 1,7 người mỗi giây. Nếu cả 59 người bấm cùng một lúc, người
 cuối xong sau khoảng 35 giây (ước tính từ hai con số trên, chưa đo với 59 điện thoại). Số luồng ONNX hầu như không ảnh
 hưởng, vì CPU đã đầy.
+
+### 3.7. Nhận dạng không cần đăng nhập (1:N tập mở)
+
+Ai cũng quét được, hệ thống tìm xem đó là ai. Mỗi vòng (3.000 vòng) lấy ngẫu nhiên N sinh viên đã đăng ký, mỗi người 5 ảnh
+đăng ký và 1 ảnh quét; những người còn lại trong bộ dữ liệu đóng vai người lạ. Ngưỡng 0,45. *Khoảng cách* là mức mà người
+giống nhất phải hơn người giống nhì.
+
+| Lớp mở cùng lúc | Khoảng cách | Nhận ra ngay | Nhầm sang bạn khác | Người lạ lọt qua |
+|---|--:|--:|--:|--:|
+| 1 lớp, 59 người | 0 | 96,1% | 3 trên 177.000 | 0,025% |
+| **1 lớp, 59 người** | **0,1** | **96,1%** | **0 trên 177.000** | **0,024%, khoảng 1 trên 4.200** |
+| 2 lớp, 118 người | 0,1 | 96,0% | 1 trên 354.000 | 0,045%, khoảng 1 trên 2.200 |
+| 3 lớp, 177 người | 0,1 | 96,0% | 7 trên 531.000 | 0,073%, khoảng 1 trên 1.400 |
+
+- **Người lạ lọt qua tăng gần tỉ lệ thuận với số người được tìm.** Tìm trên toàn trường sẽ không an toàn. Phạm vi các lớp
+  đang mở là điều kiện để cách này dùng được.
+- **Khoảng cách 0,1 gần như miễn phí**: mất thêm 0,03 điểm phần trăm số người được nhận ngay, đổi lại gần như hết nhầm bạn.
+- 4% còn lại được yêu cầu quét lại, không chuyển cho giảng viên.
+- Các vòng dùng lại cùng 218 người, nên số lượt không phải số người độc lập, và "0 trên 177.000" không có nghĩa là
+  không bao giờ xảy ra. Anh em sinh đôi học cùng lớp chưa được đo; hai người giống nhau gần bằng nhau sẽ bị yêu cầu đăng nhập.
 
 ## 4. So với các hệ thống điểm danh khác
 

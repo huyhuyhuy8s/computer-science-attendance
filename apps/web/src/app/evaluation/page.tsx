@@ -48,7 +48,7 @@ const tiny = [
 ];
 
 export default async function EvaluationPage() {
-  const { high, low } = thresholds();
+  const { high, low, margin } = thresholds();
   const fused = classroom.template.mean_of_5;
   const grid = classroom.threshold;
   const review = at(grid, fused.refuse, high);
@@ -58,6 +58,7 @@ export default async function EvaluationPage() {
   const lfw = benchmarks.lfw.all_pairs.rates;
   const lfwFmr = at(lfw.threshold, lfw.fmr, 0.35);
   const live = await liveScores();
+  const search = classroom.identify.rows.filter((r) => r.high === high && r.margin === margin);
   const print = (estimator: string, cut: number) =>
     planar.rows.find((r) => r.estimator === estimator && r.cut === cut && r.distance === 1)!;
   const pad = spoof.models.MiniFASNetV2;
@@ -116,6 +117,42 @@ export default async function EvaluationPage() {
             now={high}
           />
         </Section>
+
+        {search.length > 0 && (
+          <Section title="Điểm danh không cần đăng nhập">
+            <p className="max-w-prose text-pretty">
+              Không có tài khoản thì câu hỏi khó hơn: không phải “có đúng người này không” mà là “đây là ai”. Càng tìm
+              trong nhiều người, càng dễ có người lạ trông giống ai đó. Vì vậy chỉ tìm trong các lớp đang mở điểm danh,
+              và người giống nhất phải hơn người giống nhì ít nhất {number(margin, 1)}.
+            </p>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-md text-left">
+                <thead className="border-b text-sm text-muted-foreground">
+                  <tr>
+                    <th className="py-2 pr-4 font-medium">Lớp mở cùng lúc</th>
+                    <th className="py-2 pl-4 text-right font-medium">Nhận ra ngay</th>
+                    <th className="py-2 pl-4 text-right font-medium">Nhầm sang bạn khác</th>
+                    <th className="py-2 pl-4 text-right font-medium">Người lạ lọt qua</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {search.map((r) => (
+                    <tr key={r.classes}>
+                      <th scope="row" className="py-3 pr-4 font-medium">
+                        {r.classes} lớp, {r.searched} người
+                      </th>
+                      <td className="py-3 pl-4 text-right tabular-nums">{percent(r.recognised)}</td>
+                      <td className="py-3 pl-4 text-right tabular-nums">
+                        {number(Math.round(r.wrong_person * r.students))} trên {number(r.students)}
+                      </td>
+                      <td className="py-3 pl-4 text-right tabular-nums">{oneIn(r.stranger_accepted)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Section>
+        )}
 
         <Section title="Vì sao dùng ArcFace ResNet-50">
           <p className="max-w-prose text-pretty">

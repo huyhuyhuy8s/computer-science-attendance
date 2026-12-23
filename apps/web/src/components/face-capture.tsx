@@ -27,9 +27,12 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 export function FaceCapture({
   steps,
+  walkUpToken,
   onDone,
 }: {
   steps: readonly ScanStep[];
+  /** Without an account: the challenge that allows using the pose check. */
+  walkUpToken?: string;
   onDone: (photos: Partial<Record<ScanStep, Blob>>) => void;
 }) {
   const { video, ready, error } = useFrontCamera(true);
@@ -59,11 +62,15 @@ export function FaceCapture({
             continue;
           }
           try {
-            const pose = await upload<{ progress: number; pitch: number }>("/api/face/pose", {
-              step,
-              image,
-              frontPitch: String(frontPitch),
-            });
+            const pose = await upload<{ progress: number; pitch: number }>(
+              walkUpToken ? "/api/walk-up/pose" : "/api/face/pose",
+              {
+                ...(walkUpToken && { token: walkUpToken }),
+                step,
+                image,
+                frontPitch: String(frontPitch),
+              },
+            );
             setProgress(Math.min(1, Math.max(0, pose.progress)));
             setHint(null);
             if (pose.progress >= 1) {
@@ -88,7 +95,7 @@ export function FaceCapture({
     return () => {
       stopped = true;
     };
-  }, [ready, steps, video]);
+  }, [ready, steps, video, walkUpToken]);
 
   if (error)
     return (

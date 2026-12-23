@@ -59,12 +59,18 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             </Alert>
           )}
           <div className="space-y-2 rounded-2xl bg-card p-4">
-            <p className="font-medium">Điện thoại đang dùng tài khoản Google công ty?</p>
-            <p className="text-muted-foreground">Sinh viên không cần gỡ tài khoản đó, chỉ cần nhập mã.</p>
-            <LinkButton href="/link-phone" size="lg" variant="outline" className="h-12 w-full">
-              Nhập mã kết nối
+            <p className="font-medium">Chỉ cần điểm danh?</p>
+            <p className="text-muted-foreground">Đã đăng ký khuôn mặt thì không cần đăng nhập.</p>
+            <LinkButton href="/check-in" size="lg" className="h-12 w-full">
+              Điểm danh bằng khuôn mặt
             </LinkButton>
           </div>
+          <p className="text-muted-foreground">
+            Điện thoại đang dùng tài khoản Google công ty?{" "}
+            <Link href="/link-phone" className="font-medium text-primary underline underline-offset-4">
+              Đăng nhập bằng mã
+            </Link>
+          </p>
           <dl className="space-y-4">
             <div>
               <dt className="font-medium">Sinh viên</dt>

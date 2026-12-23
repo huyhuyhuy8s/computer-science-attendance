@@ -6,7 +6,15 @@ import { checkIns, type Class, classes, faceEmbeddings, facePhotos, sessions, ty
 import { SCAN_STEPS, type ScanStep } from "@lib/face";
 import { addDays, instant, localDate, MINUTE, weekdayOf } from "@lib/time";
 import { createAccount, ensureAdmin } from "@server/accounts";
-import { checkIn, crossCheckPhotos, decideCheckIn, position, startCheckIn } from "@server/check-in";
+import {
+  checkIn,
+  crossCheckPhotos,
+  decideCheckIn,
+  position,
+  startCheckIn,
+  startWalkUp,
+  walkUpCheckIn,
+} from "@server/check-in";
 import {
   addStudents,
   createClass,
@@ -391,4 +399,70 @@ test("reads real .xls and .xlsx files, and writes the report", async () => {
   expect(rows[2].slice(0, 3)).toEqual(["SV01", "=HYPERLINK(1)", "Vắng"]);
   expect(rows[3].slice(2)).toEqual(["Có mặt", 1, 0, 0, 0, 100]);
   expect(sheet.B3.f).toBeUndefined(); // text, not a formula
+});
+
+async function walkUp(who: string, over: { where?: object; turned?: string; deviceId?: string } = {}) {
+  const { token, turn } = await startWalkUp({ ...HERE, ...over.where });
+  return walkUpCheckIn({
+    token,
+    front: photo(`${who}:front`),
+    turned: photo(over.turned ?? `${who}:${turn}`),
+    deviceId: over.deviceId ?? who,
+  });
+}
+
+test("without an account: the face finds the student and the class that is open", async () => {
+  await scan(an, "an");
+  await scan(binh, "binh");
+  await expect(walkUp("an")).rejects.toThrow("không có lớp nào");
+  const session = await openSessionNow(teacher, cls.id);
+  expect(await walkUp("an")).toMatchObject({
+    name: "An",
+    className: cls.name,
+    saved: { state: "accepted", flags: [] },
+  });
+  expect(await statusOf(session.id, an)).toBe("present");
+  await expect(walkUp("an")).rejects.toThrow("An đã điểm danh");
+  // Not precise enough to tell campus from next door: waits for the lecturer.
+  expect((await walkUp("binh", { where: { accuracy: 900 } })).saved.flags).toEqual(["location_uncertain"]);
+});
+
+test("without an account: strangers, unclear faces, wrong places and other classes are refused", async () => {
+  await scan(an, "an");
+  await scan(binh, "binh");
+  const elsewhere = await createClass(
+    teacher,
+    { courseCode: "X", name: "Lớp khác", semester: "HK01", semesterEnd: addDays(localDate(new Date()), 60) },
+    [{ studentCode: "SV03", name: "Chi" }],
+  );
+  const chi = (await db().query.users.findFirst({ where: eq(users.studentCode, "SV03") }))!;
+  await scan(chi, "chi");
+  const session = await openSessionNow(teacher, cls.id);
+  await expect(walkUp("stranger")).rejects.toThrow("Không nhận ra");
+  await expect(walkUp("an~binh")).rejects.toThrow("Không nhận ra"); // fits two people equally
+  await expect(walkUp("chi")).rejects.toThrow("Không nhận ra"); // enrolled, but that class isn't open
+  await expect(walkUp("an", { where: { latitude: 10.776 } })).rejects.toThrow("ngoài trường");
+  await expect(walkUp("an", { turned: "an:front" })).rejects.toThrow("đúng hướng");
+  await expect(walkUp("an", { turned: "binh:left binh:right" })).rejects.toThrow();
+  // A signed-in student's challenge skips the location check here, so it isn't accepted.
+  const { token, turn } = await startCheckIn(an, session.id);
+  const own = { token, front: photo("an:front"), turned: photo(`an:${turn}`), deviceId: "d" };
+  await expect(walkUpCheckIn(own)).rejects.toThrow("hết hạn");
+  expect(await db().$count(checkIns)).toBe(0);
+  await openSessionNow(teacher, elsewhere.id);
+  expect((await walkUp("chi")).className).toBe("Lớp khác");
+});
+
+test("without an account: one phone for two students is flagged, a locked or withdrawn student isn't found", async () => {
+  await scan(an, "an");
+  await scan(binh, "binh");
+  const session = await openSessionNow(teacher, cls.id);
+  await walkUp("an", { deviceId: "one" });
+  expect((await walkUp("binh", { deviceId: "one" })).saved.flags).toEqual(["shared_device"]);
+  expect(await statusOf(session.id, an)).toBe("flagged");
+  await db().delete(checkIns);
+  await withdrawConsent(an);
+  await expect(walkUp("an")).rejects.toThrow("Không nhận ra");
+  await db().update(users).set({ isActive: false }).where(eq(users.id, binh.id));
+  await expect(walkUp("binh")).rejects.toThrow("Không nhận ra");
 });

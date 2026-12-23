@@ -2,6 +2,7 @@
 
 - Trạng thái: Chấp nhận (chủ dự án chọn ngày 2026-12-22)
 - Ngày: 2026-12-22
+- Bổ sung bởi: ADR 0013 (điểm danh không cần đăng nhập)
 - Thay đổi: quy tắc "AI chỉ đề xuất" ở CLAUDE.md §5, chỉ cho điểm danh của sinh viên
 
 ## Bối cảnh

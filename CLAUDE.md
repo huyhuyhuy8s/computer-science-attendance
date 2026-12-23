@@ -52,6 +52,7 @@ Thêm thư viện mới: ghi lý do trong mô tả PR. Đổi một dòng trong 
 ## 5. Quy tắc AI / nhận diện
 
 - Điểm danh so khuôn mặt **1-1 với chính tài khoản đó** và được ghi nhận ngay nếu không có gì đáng ngờ (ADR 0008).
+- Không đăng nhập vẫn điểm danh được: so khuôn mặt với sinh viên của **các lớp đang mở điểm danh**, không bao giờ rộng hơn; người giống nhất phải đạt `MATCH_THRESHOLD_HIGH` và hơn người giống nhì `MATCH_MARGIN`. Không đạt thì quét lại, không gắn cờ cho giảng viên (ADR 0013).
 - Đáng ngờ thì gắn cờ, **không bao giờ tự đánh vắng**: vị trí không rõ, khớp một phần, giống bạn cùng lớp, chung điện thoại, không thấy trong ảnh lớp.
 - Chỉ so với sinh viên cùng lớp, không tìm trên toàn trường.
 - Hai ngưỡng `MATCH_THRESHOLD_HIGH` / `LOW` đọc từ cấu hình, chọn bằng thực nghiệm (ADR 0011). So với trung bình 5 ảnh đăng ký. Ưu tiên bỏ sót hơn nhận nhầm.

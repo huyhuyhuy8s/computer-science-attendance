@@ -180,6 +180,7 @@ def vietnamese(cache: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     }
     room = classroom(e, w)
     room["calibration"] = calibrate(e, w)
+    room["identify"] = identify(e, w)
     raw_room = classroom(z["r50"][found], who[found], 500)  # nothing cleaned: labels wrong and all
     room["uncleaned"] = {k: raw_room["template"]["mean_of_5"][k] for k in ("refuse", "friend")}
     return out, room
@@ -302,6 +303,55 @@ def classroom(e: np.ndarray, w: np.ndarray, classes: int = 6000) -> dict[str, An
             },
         },
     }
+
+
+def identify(e: np.ndarray, w: np.ndarray, rounds: int = 3000) -> dict[str, Any]:
+    """Check-in without an account (ADR 0013): one face against everybody whose class is open now.
+
+    For enrolled students: recognised, taken for somebody else, or asked to try again.
+    For strangers, who are enrolled nowhere: how often they are taken for a student.
+    margin: how much better the best match must be than the second.
+    """
+    rng = np.random.default_rng(SEED)
+    names = np.array([p for p in np.unique(w) if np.sum(w == p) >= 10])
+    idx = {p: np.flatnonzero(w == p) for p in names}
+    rows = []
+    for classes in (1, 2, 3):
+        size = classes * CLASS_SIZE
+        top, second, right, stranger, stranger2 = [], [], [], [], []
+        for _ in range(rounds):
+            people = rng.permutation(names)
+            take = np.stack([rng.choice(idx[p], 6, replace=False) for p in people[:size]])
+            centre = e[take[:, :5]].mean(1)
+            centre /= np.linalg.norm(centre, axis=1, keepdims=True)
+            out = np.array([rng.choice(idx[p]) for p in people[size:]])
+            m = centre @ e[np.concatenate([take[:, 5], out])].T
+            two = np.partition(m, -2, axis=0)[-2:]
+            top.append(two[1, :size])
+            second.append(two[0, :size])
+            right.append(m[:, :size].argmax(0) == np.arange(size))
+            stranger.append(two[1, size:])
+            stranger2.append(two[0, size:])
+        t, s, r, x, x2 = (np.concatenate(a) for a in (top, second, right, stranger, stranger2))
+        for high in (0.4, 0.45, 0.5):
+            for margin in (0.0, 0.1):
+                ok = (t >= high) & (t - s >= margin)
+                bad = (x >= high) & (x - x2 >= margin)
+                rows.append(
+                    {
+                        "classes": classes,
+                        "searched": size,
+                        "high": high,
+                        "margin": margin,
+                        "recognised": float(np.mean(ok & r)),
+                        "wrong_person": float(np.mean(ok & ~r)),
+                        "try_again": float(np.mean(~ok)),
+                        "stranger_accepted": float(np.mean(bad)),
+                        "students": len(t),
+                        "strangers": len(x),
+                    }
+                )
+    return {"people_pool": len(names), "rounds": rounds, "rows": rows}
 
 
 def calibrate(e: np.ndarray, w: np.ndarray, splits: int = 20, classes: int = 150) -> dict[str, Any]:

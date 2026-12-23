@@ -3,6 +3,7 @@
 import { Button } from "@cone-labs/design/button";
 import { CheckIcon, CircleAlertIcon, MapPinIcon, ScanFaceIcon } from "lucide-react";
 import { useMemo, useState } from "react";
+import { beginWalkUpAction } from "@app/check-in/actions";
 import { beginCheckInAction } from "@app/(app)/student/check-in/[id]/actions";
 import { FaceCapture } from "@components/face-capture";
 import { LinkButton } from "@components/link-button";
@@ -14,13 +15,26 @@ import { FLAG_LABEL, STATUS_LABEL } from "@lib/labels";
 import { formatClock } from "@lib/time";
 import type { Flag } from "@db/schema";
 
-type Result = { status: AttendanceStatus; flags: Flag[]; at: string; faceScore: number };
-type Scan = { token: string; turn: Turn; position: GeolocationCoordinates };
+type Result = {
+  status: AttendanceStatus;
+  flags: Flag[];
+  at: string;
+  faceScore: number;
+  name?: string;
+  className?: string;
+};
+type Where = { latitude: string; longitude: string; accuracy: string };
+type Scan = { token: string; turn: Turn; where: Where };
 
-function locate(): Promise<GeolocationCoordinates> {
+function locate(): Promise<Where> {
   return new Promise((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(
-      (p) => resolve(p.coords),
+      ({ coords }) =>
+        resolve({
+          latitude: String(coords.latitude),
+          longitude: String(coords.longitude),
+          accuracy: String(coords.accuracy),
+        }),
       (e) =>
         reject(
           new Error(
@@ -34,7 +48,8 @@ function locate(): Promise<GeolocationCoordinates> {
   });
 }
 
-export function CheckInFlow({ sessionId }: { sessionId: string }) {
+/** With a session: the signed-in student. Without: whoever it is, recognised by face (ADR 0013). */
+export function CheckInFlow({ sessionId }: { sessionId?: string }) {
   const [starting, setStarting] = useState(false);
   const [scan, setScan] = useState<Scan | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -45,10 +60,10 @@ export function CheckInFlow({ sessionId }: { sessionId: string }) {
     setStarting(true);
     setError(null);
     try {
-      const position = await locate();
-      const challenge = await beginCheckInAction(sessionId);
+      const where = await locate();
+      const challenge = await (sessionId ? beginCheckInAction(sessionId) : beginWalkUpAction(where));
       if ("message" in challenge) throw new Error(challenge.message);
-      setScan({ ...challenge, position });
+      setScan({ ...challenge, where });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -58,14 +73,10 @@ export function CheckInFlow({ sessionId }: { sessionId: string }) {
 
   async function send(photos: Partial<Record<ScanStep, Blob>>) {
     if (!scan) return;
-    const { latitude, longitude, accuracy } = scan.position;
     try {
-      const saved = await upload<Result>("/api/check-in", {
-        sessionId,
+      const saved = await upload<Result>(sessionId ? "/api/check-in" : "/api/walk-up/check-in", {
+        ...(sessionId && { sessionId, ...scan.where }),
         token: scan.token,
-        latitude: String(latitude),
-        longitude: String(longitude),
-        accuracy: String(accuracy),
         front: photos.front!,
         turned: photos[scan.turn]!,
       });
@@ -88,7 +99,11 @@ export function CheckInFlow({ sessionId }: { sessionId: string }) {
           >
             <Icon className="size-16" strokeWidth={2.5} aria-hidden />
           </span>
-          <p className="mt-5 text-4xl font-semibold tracking-tight">{STATUS_LABEL[result.status]}</p>
+          {result.name && <p className="mt-5 text-2xl font-semibold text-balance">{result.name}</p>}
+          <p className={`${result.name ? "mt-1" : "mt-5"} text-4xl font-semibold tracking-tight`}>
+            {STATUS_LABEL[result.status]}
+          </p>
+          {result.className && <p className="mt-2 text-lg">{result.className}</p>}
           <p className="mt-1 text-lg text-stage-muted">Điểm danh lúc {formatClock(new Date(result.at))}</p>
         </div>
         <ul className="space-y-3 border-t border-stage-line pt-6">
@@ -108,13 +123,26 @@ export function CheckInFlow({ sessionId }: { sessionId: string }) {
             ))}
         </ul>
         {flagged && <p className="text-stage-muted">Giảng viên sẽ xem lại rồi mới tính. Bạn không cần làm gì thêm.</p>}
-        <LinkButton href="/student" size="lg" className={`h-14 w-full text-lg ${ON_STAGE.quiet}`}>
-          Xong
-        </LinkButton>
+        {sessionId ? (
+          <LinkButton href="/student" size="lg" className={`h-14 w-full text-lg ${ON_STAGE.quiet}`}>
+            Xong
+          </LinkButton>
+        ) : (
+          <Button size="lg" className={`h-14 w-full text-lg ${ON_STAGE.quiet}`} onClick={() => setResult(null)}>
+            Xong
+          </Button>
+        )}
       </div>
     );
   }
-  if (scan) return <FaceCapture steps={steps} onDone={(photos) => void send(photos)} />;
+  if (scan)
+    return (
+      <FaceCapture
+        steps={steps}
+        walkUpToken={sessionId ? undefined : scan.token}
+        onDone={(photos) => void send(photos)}
+      />
+    );
   return (
     <div className="space-y-6">
       {error && (

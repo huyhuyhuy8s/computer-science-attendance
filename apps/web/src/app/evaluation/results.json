@@ -1201,6 +1201,228 @@
         0.000949, 0.000847, 0.00078, 0.000576, 0.000407, 0.000373, 0.000237, 0.000237, 0.000203, 0.000102, 6.8e-5, 0.0,
         0.0, 0.0, 0.0, 0.0
       ]
+    },
+    "identify": {
+      "people_pool": 218,
+      "rounds": 3000,
+      "rows": [
+        {
+          "classes": 1,
+          "searched": 59,
+          "high": 0.4,
+          "margin": 0.0,
+          "recognised": 0.9782146892655367,
+          "wrong_person": 4.519774011299435e-5,
+          "try_again": 0.02174011299435028,
+          "stranger_accepted": 0.003341719077568134,
+          "students": 177000,
+          "strangers": 477000
+        },
+        {
+          "classes": 1,
+          "searched": 59,
+          "high": 0.4,
+          "margin": 0.1,
+          "recognised": 0.9773389830508474,
+          "wrong_person": 1.1299435028248587e-5,
+          "try_again": 0.022649717514124295,
+          "stranger_accepted": 0.0028951781970649893,
+          "students": 177000,
+          "strangers": 477000
+        },
+        {
+          "classes": 1,
+          "searched": 59,
+          "high": 0.45,
+          "margin": 0.0,
+          "recognised": 0.961,
+          "wrong_person": 1.694915254237288e-5,
+          "try_again": 0.03898305084745763,
+          "stranger_accepted": 0.00024737945492662474,
+          "students": 177000,
+          "strangers": 477000
+        },
+        {
+          "classes": 1,
+          "searched": 59,
+          "high": 0.45,
+          "margin": 0.1,
+          "recognised": 0.9607062146892655,
+          "wrong_person": 0.0,
+          "try_again": 0.039293785310734464,
+          "stranger_accepted": 0.0002368972746331237,
+          "students": 177000,
+          "strangers": 477000
+        },
+        {
+          "classes": 1,
+          "searched": 59,
+          "high": 0.5,
+          "margin": 0.0,
+          "recognised": 0.9265593220338983,
+          "wrong_person": 0.0,
+          "try_again": 0.0734406779661017,
+          "stranger_accepted": 2.7253668763102725e-5,
+          "students": 177000,
+          "strangers": 477000
+        },
+        {
+          "classes": 1,
+          "searched": 59,
+          "high": 0.5,
+          "margin": 0.1,
+          "recognised": 0.9264689265536723,
+          "wrong_person": 0.0,
+          "try_again": 0.07353107344632769,
+          "stranger_accepted": 2.7253668763102725e-5,
+          "students": 177000,
+          "strangers": 477000
+        },
+        {
+          "classes": 2,
+          "searched": 118,
+          "high": 0.4,
+          "margin": 0.0,
+          "recognised": 0.9777259887005649,
+          "wrong_person": 0.0001497175141242938,
+          "try_again": 0.022124293785310733,
+          "stranger_accepted": 0.00668,
+          "students": 354000,
+          "strangers": 300000
+        },
+        {
+          "classes": 2,
+          "searched": 118,
+          "high": 0.4,
+          "margin": 0.1,
+          "recognised": 0.9760762711864407,
+          "wrong_person": 2.824858757062147e-5,
+          "try_again": 0.0238954802259887,
+          "stranger_accepted": 0.0051066666666666665,
+          "students": 354000,
+          "strangers": 300000
+        },
+        {
+          "classes": 2,
+          "searched": 118,
+          "high": 0.45,
+          "margin": 0.0,
+          "recognised": 0.9603474576271186,
+          "wrong_person": 6.779661016949152e-5,
+          "try_again": 0.03958474576271186,
+          "stranger_accepted": 0.00049,
+          "students": 354000,
+          "strangers": 300000
+        },
+        {
+          "classes": 2,
+          "searched": 118,
+          "high": 0.45,
+          "margin": 0.1,
+          "recognised": 0.9597344632768362,
+          "wrong_person": 2.824858757062147e-6,
+          "try_again": 0.04026271186440678,
+          "stranger_accepted": 0.0004533333333333333,
+          "students": 354000,
+          "strangers": 300000
+        },
+        {
+          "classes": 2,
+          "searched": 118,
+          "high": 0.5,
+          "margin": 0.0,
+          "recognised": 0.925271186440678,
+          "wrong_person": 1.9774011299435028e-5,
+          "try_again": 0.0747090395480226,
+          "stranger_accepted": 3.6666666666666666e-5,
+          "students": 354000,
+          "strangers": 300000
+        },
+        {
+          "classes": 2,
+          "searched": 118,
+          "high": 0.5,
+          "margin": 0.1,
+          "recognised": 0.925087570621469,
+          "wrong_person": 0.0,
+          "try_again": 0.07491242937853107,
+          "stranger_accepted": 3.6666666666666666e-5,
+          "students": 354000,
+          "strangers": 300000
+        },
+        {
+          "classes": 3,
+          "searched": 177,
+          "high": 0.4,
+          "margin": 0.0,
+          "recognised": 0.9780207156308851,
+          "wrong_person": 0.0002184557438794727,
+          "try_again": 0.021760828625235405,
+          "stranger_accepted": 0.009682926829268293,
+          "students": 531000,
+          "strangers": 123000
+        },
+        {
+          "classes": 3,
+          "searched": 177,
+          "high": 0.4,
+          "margin": 0.1,
+          "recognised": 0.9756440677966102,
+          "wrong_person": 3.0131826741996233e-5,
+          "try_again": 0.024325800376647833,
+          "stranger_accepted": 0.006552845528455285,
+          "students": 531000,
+          "strangers": 123000
+        },
+        {
+          "classes": 3,
+          "searched": 177,
+          "high": 0.45,
+          "margin": 0.0,
+          "recognised": 0.960638418079096,
+          "wrong_person": 5.83804143126177e-5,
+          "try_again": 0.039303201506591334,
+          "stranger_accepted": 0.0008048780487804878,
+          "students": 531000,
+          "strangers": 123000
+        },
+        {
+          "classes": 3,
+          "searched": 177,
+          "high": 0.45,
+          "margin": 0.1,
+          "recognised": 0.9597871939736347,
+          "wrong_person": 1.3182674199623352e-5,
+          "try_again": 0.040199623352165724,
+          "stranger_accepted": 0.0007317073170731707,
+          "students": 531000,
+          "strangers": 123000
+        },
+        {
+          "classes": 3,
+          "searched": 177,
+          "high": 0.5,
+          "margin": 0.0,
+          "recognised": 0.9258474576271186,
+          "wrong_person": 5.649717514124294e-6,
+          "try_again": 0.07414689265536722,
+          "stranger_accepted": 8.130081300813008e-5,
+          "students": 531000,
+          "strangers": 123000
+        },
+        {
+          "classes": 3,
+          "searched": 177,
+          "high": 0.5,
+          "margin": 0.1,
+          "recognised": 0.9255875706214689,
+          "wrong_person": 0.0,
+          "try_again": 0.07441242937853107,
+          "stranger_accepted": 8.130081300813008e-5,
+          "students": 531000,
+          "strangers": 123000
+        }
+      ]
     }
   },
   "pose": {
