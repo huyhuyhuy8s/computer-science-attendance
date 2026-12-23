@@ -15,6 +15,8 @@ COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
 # Migrations run when the server starts (src/instrumentation.ts).
 COPY --from=build /app/drizzle ./drizzle
+# Resized images are cached here.
+RUN mkdir -p .next/cache && chown app .next/cache
 USER app
 EXPOSE 3000
 CMD ["node", "server.js"]
