@@ -22,6 +22,10 @@ _Avoid_: Registration, sign-up
 A student's one-time guided scan of their face from several angles, given with consent, that later check-ins are compared against.
 _Avoid_: Registration, face scan
 
+**Phone Link**:
+Signing a student in on their phone with a one-time code taken from a browser where they already signed in with their school account.
+_Avoid_: Pairing, device registration
+
 ### Taking attendance
 
 **Session**:

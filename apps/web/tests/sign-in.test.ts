@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { db } from "@db";
-import { users } from "@db/schema";
+import { auditLogs, users } from "@db/schema";
 import { auth } from "@lib/auth";
+import { codeIdentifier, newCode } from "@lib/phone-link";
 import { createAccount, ensureAdmin, setAccountActive } from "@server/accounts";
 
 /* The whole Google redirect flow against the real auth handler; only Google itself is faked. */
@@ -135,4 +136,56 @@ test("people can't change their own name or role", async () => {
   );
   expect(r.status).toBe(404);
   expect(await find(student.email)).toMatchObject({ name: "Nguyễn Văn A", role: "student" });
+});
+
+/** What the "Kết nối điện thoại" page does. */
+async function codeFor(userId: string, expiresAt = new Date(Date.now() + 60_000)) {
+  const code = newCode();
+  const { internalAdapter } = await auth().$context;
+  await internalAdapter.createVerificationValue({ identifier: codeIdentifier(code), value: userId, expiresAt });
+  return code;
+}
+
+const linkPhone = (code: string) =>
+  auth().handler(
+    new Request("http://localhost:3000/api/auth/phone-link", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "http://localhost:3000" },
+      body: JSON.stringify({ code }),
+    }),
+  );
+
+test("a code signs the phone in for a semester, once, and survives signing out on the laptop", async () => {
+  const laptop = await signIn(student);
+  const code = await codeFor((await find(student.email))!.id);
+  const linked = await linkPhone(` ${code.slice(0, 4).toLowerCase()}-${code.slice(4)} `);
+  expect(linked.status).toBe(200);
+  expect(linked.headers.getSetCookie().join()).toContain(`Max-Age=${180 * 86_400}`);
+  await auth().api.signOut({ headers: new Headers({ cookie: laptop.cookie }) });
+  expect(await sessionOf(laptop.cookie)).toBeNull();
+  expect((await sessionOf(cookiesOf(linked)))?.user.email).toBe(student.email);
+  expect(await db().$count(auditLogs, eq(auditLogs.action, "link_phone"))).toBe(1);
+  expect((await linkPhone(code)).status).toBe(400);
+});
+
+test("wrong, expired, locked and staff codes don't sign anyone in", async () => {
+  const boss = await admin();
+  await signIn(student);
+  const { id } = (await find(student.email))!;
+  const expired = await codeFor(id, new Date(Date.now() - 1000));
+  const staff = await codeFor(boss.id);
+  const locked = await codeFor(id);
+  await setAccountActive(boss, id, false);
+  for (const code of ["", "ABCD-2345", expired, staff, locked]) {
+    const refused = await linkPhone(code);
+    expect(refused.status).toBe(400);
+    expect(refused.headers.getSetCookie()).toEqual([]);
+  }
+});
+
+test("one of two phones racing for the same code gets it", async () => {
+  await signIn(student);
+  const code = await codeFor((await find(student.email))!.id);
+  const statuses = (await Promise.all([linkPhone(code), linkPhone(code)])).map((r) => r.status);
+  expect(statuses.toSorted((a, b) => a - b)).toEqual([200, 400]);
 });

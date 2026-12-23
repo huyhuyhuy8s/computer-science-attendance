@@ -66,7 +66,12 @@ export function CheckInCard({ home, now }: { home: Home; now: Date }) {
         <LinkButton href={`/student/check-in/${session.id}`} size="lg" className={`mt-4 md:hidden ${BIG}`}>
           <ScanFaceIcon className="size-6" /> Điểm danh
         </LinkButton>
-        <p className="mt-4 text-lg font-medium max-md:hidden">Hãy mở trang này trên điện thoại để điểm danh.</p>
+        <div className="space-y-4 pt-4 max-md:hidden">
+          <p className="text-lg font-medium">Hãy mở trang này trên điện thoại để điểm danh.</p>
+          <LinkButton href="/student/phone" size="lg" className={ON_STAGE.quiet}>
+            Kết nối điện thoại
+          </LinkButton>
+        </div>
         <p className="mt-3 text-center text-stage-muted md:text-left">
           {late ? "Đã quá giờ, điểm danh bây giờ tính là đi trễ." : "Điểm danh bây giờ tính là có mặt."}
         </p>

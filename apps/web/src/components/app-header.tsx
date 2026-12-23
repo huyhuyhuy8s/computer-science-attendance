@@ -19,6 +19,7 @@ import {
   InboxIcon,
   LogOutIcon,
   ScanFaceIcon,
+  SmartphoneIcon,
   UsersIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -43,6 +44,7 @@ const NAV: Record<Role, { href: string; label: string; Icon: typeof HouseIcon }[
 /** Set up once, then rarely needed. */
 const ACCOUNT_LINKS = [
   { href: "/student/face", label: "Khuôn mặt của bạn", Icon: ScanFaceIcon },
+  { href: "/student/phone", label: "Kết nối điện thoại", Icon: SmartphoneIcon },
   { href: "/student/join", label: "Lớp học", Icon: BookOpenIcon },
 ];
 

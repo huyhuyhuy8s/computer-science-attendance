@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Brand } from "@components/brand";
 import { GoogleButton } from "@components/google-button";
+import { LinkButton } from "@components/link-button";
 import { schoolDomains } from "@lib/auth";
 import { currentUser, HOME } from "@lib/current-user";
 import { googleConfigured } from "@lib/env";
@@ -57,6 +58,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               <AlertDescription>Đăng nhập Google chưa được cấu hình trên máy chủ.</AlertDescription>
             </Alert>
           )}
+          <div className="space-y-2 rounded-2xl bg-card p-4">
+            <p className="font-medium">Điện thoại đang dùng tài khoản Google công ty?</p>
+            <p className="text-muted-foreground">Sinh viên không cần gỡ tài khoản đó, chỉ cần nhập mã.</p>
+            <LinkButton href="/link-phone" size="lg" variant="outline" className="h-12 w-full">
+              Nhập mã kết nối
+            </LinkButton>
+          </div>
           <dl className="space-y-4">
             <div>
               <dt className="font-medium">Sinh viên</dt>

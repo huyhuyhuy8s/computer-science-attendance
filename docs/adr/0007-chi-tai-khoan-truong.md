@@ -23,4 +23,4 @@ ADR 0005 cho mọi Gmail tự đăng ký bằng một MSSV chưa có chủ. Khi 
 
 - Một email chỉ có một vai trò: admin dùng email sinh viên của mình thì không thể đồng thời là sinh viên trong
   lớp. Nhập danh sách lớp có MSSV đó sẽ báo lỗi rõ ràng. Admin nên dùng Gmail cá nhân.
-- Sinh viên mất quyền dùng email trường thì không đăng nhập được nữa.
+- Sinh viên mất quyền dùng email trường thì không đăng nhập được nữa (phiên đang có: xem ADR 0012).

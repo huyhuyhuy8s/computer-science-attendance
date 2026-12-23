@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@db";
 import * as schema from "@db/schema";
 import { env } from "@lib/env";
+import { phoneLink } from "@lib/phone-link";
 import { type SchoolDomains, signInError, studentCodeOf } from "@lib/school-accounts";
 
 export function schoolDomains(): SchoolDomains {
@@ -61,6 +62,9 @@ function createAuth() {
         if (error) return { error };
       },
     },
+    // A semester: signing in again every week is a real burden on phones (ADR 0012).
+    session: { expiresIn: 180 * 24 * 60 * 60 },
+    plugins: [phoneLink()],
     databaseHooks: {
       user: {
         create: {
@@ -76,7 +80,11 @@ function createAuth() {
     onAPIError: { errorURL: "/login" },
     rateLimit: {
       // A whole class shares the school Wi-Fi's address, so the default (3 per 10 s) locks it out.
-      customRules: { "/sign-in/social": { window: 60, max: 200 }, "/callback/*": { window: 60, max: 200 } },
+      customRules: {
+        "/sign-in/social": { window: 60, max: 200 },
+        "/callback/*": { window: 60, max: 200 },
+        "/phone-link": { window: 60, max: 200 },
+      },
     },
     telemetry: { enabled: false },
   });
