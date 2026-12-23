@@ -37,7 +37,7 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
   const rows = await attendance(sessions);
   return (
     <>
-      <PageTitle title={cls.name}>
+      <PageTitle title={cls.name} back={{ href: "/lecturer", label: "Lớp học" }}>
         <Button
           variant="outline"
           size="lg"
@@ -57,56 +57,57 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
       <Tabs defaultValue="sessions">
         <TabsList>
           <TabsTrigger value="sessions">Sổ điểm danh</TabsTrigger>
-          <TabsTrigger value="timetable">Lịch</TabsTrigger>
-          <TabsTrigger value="settings">Cài đặt</TabsTrigger>
+          <TabsTrigger value="timetable">Lịch và cài đặt</TabsTrigger>
         </TabsList>
         <TabsContent value="sessions" className="pt-6">
           <Students cls={cls} sessions={sessions} rows={rows} />
         </TabsContent>
         <TabsContent value="timetable" className="space-y-8 pt-6">
           <Timetable cls={cls} />
-        </TabsContent>
-        <TabsContent value="settings" className="max-w-md pt-6">
-          <ActionForm
-            key={`${cls.onTimeMinutes} ${cls.closeMinutes} ${cls.allowJoinRequests}`}
-            action={updateSettingsAction.bind(null, cls.id)}
-            submit="Lưu cài đặt"
-          >
-            <Field>
-              <FieldLabel htmlFor="onTimeMinutes">Tính đi trễ sau (phút)</FieldLabel>
-              <Input
-                id="onTimeMinutes"
-                name="onTimeMinutes"
-                type="number"
-                min={0}
-                max={240}
-                required
-                defaultValue={cls.onTimeMinutes}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="closeMinutes">Đóng điểm danh sau (phút)</FieldLabel>
-              <Input
-                id="closeMinutes"
-                name="closeMinutes"
-                type="number"
-                min={0}
-                max={240}
-                required
-                defaultValue={cls.closeMinutes}
-              />
-              <FieldDescription>Tính từ giờ bắt đầu. Áp dụng cho các buổi mở sau khi lưu.</FieldDescription>
-            </Field>
-            <label className="flex min-h-11 items-center gap-3">
-              <input
-                type="checkbox"
-                name="allowJoinRequests"
-                defaultChecked={cls.allowJoinRequests}
-                className="size-5 accent-primary"
-              />
-              Cho sinh viên ngoài danh sách xin tham gia
-            </label>
-          </ActionForm>
+          <Section title="Cài đặt">
+            <div className="max-w-md">
+              <ActionForm
+                key={`${cls.onTimeMinutes} ${cls.closeMinutes} ${cls.allowJoinRequests}`}
+                action={updateSettingsAction.bind(null, cls.id)}
+                submit="Lưu cài đặt"
+              >
+                <Field>
+                  <FieldLabel htmlFor="onTimeMinutes">Tính đi trễ sau (phút)</FieldLabel>
+                  <Input
+                    id="onTimeMinutes"
+                    name="onTimeMinutes"
+                    type="number"
+                    min={0}
+                    max={240}
+                    required
+                    defaultValue={cls.onTimeMinutes}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="closeMinutes">Đóng điểm danh sau (phút)</FieldLabel>
+                  <Input
+                    id="closeMinutes"
+                    name="closeMinutes"
+                    type="number"
+                    min={0}
+                    max={240}
+                    required
+                    defaultValue={cls.closeMinutes}
+                  />
+                  <FieldDescription>Tính từ giờ bắt đầu. Áp dụng cho các buổi mở sau khi lưu.</FieldDescription>
+                </Field>
+                <label className="flex min-h-11 items-center gap-3">
+                  <input
+                    type="checkbox"
+                    name="allowJoinRequests"
+                    defaultChecked={cls.allowJoinRequests}
+                    className="size-5 accent-primary"
+                  />
+                  Cho sinh viên ngoài danh sách xin tham gia
+                </label>
+              </ActionForm>
+            </div>
+          </Section>
         </TabsContent>
       </Tabs>
     </>

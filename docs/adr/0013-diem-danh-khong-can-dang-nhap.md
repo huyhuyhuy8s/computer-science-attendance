@@ -12,7 +12,7 @@ mỗi lần điểm danh.
 
 ## Quyết định
 
-- `/check-in` mở cho mọi người. Mở trang trên điện thoại khi chưa đăng nhập thì vào thẳng đây.
+- Trang đầu (`/`) trên điện thoại có nút điểm danh cho mọi người, không cần đăng nhập.
 - Thứ tự kiểm tra: vị trí trong trường, có lớp nào đang mở, quay đầu theo hướng ngẫu nhiên, rồi tìm khuôn mặt
   trong sinh viên của **các lớp đang mở**. Lớp và giờ suy ra từ lịch của người được nhận ra.
 - Nhận khi độ giống từ `MATCH_THRESHOLD_HIGH` và hơn người giống nhì `MATCH_MARGIN` (0,1). Không đạt thì quét

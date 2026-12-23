@@ -77,7 +77,7 @@ function createAuth() {
     },
     // Names and roles belong to the school's records, and an account has exactly one Google login.
     disabledPaths: ["/update-user", "/link-social", "/unlink-account", "/delete-user", "/change-email"],
-    onAPIError: { errorURL: "/login" },
+    onAPIError: { errorURL: "/" },
     rateLimit: {
       // A whole class shares the school Wi-Fi's address, so the default (3 per 10 s) locks it out.
       customRules: {

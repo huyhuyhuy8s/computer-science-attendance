@@ -14,7 +14,8 @@ ADR 0005 cho mọi Gmail tự đăng ký bằng một MSSV chưa có chủ. Khi 
 - Sinh viên chỉ đăng nhập bằng `MSSV@student.hcmute.edu.vn`. MSSV luôn lấy từ email, không ai tự gõ. Lần đầu
   đăng nhập thì tạo tài khoản; chưa có trong danh sách lớp thì xin tham gia, giảng viên duyệt.
 - Giảng viên chỉ đăng nhập bằng email `@hcmute.edu.vn` và phải được admin thêm trước.
-- Admin được dùng tài khoản Google bất kỳ, vì chỉ được tạo bằng tay.
+- Admin được dùng tài khoản Google bất kỳ, vì chỉ được tạo bằng tay. Nút đăng nhập gửi `hd=*` để Google ẩn
+  Gmail cá nhân; admin vào `/?admin` để thấy mọi tài khoản. `hd` chỉ là gợi ý, máy chủ vẫn kiểm tra như trên.
 - Token Google phải có claim `hd` thuộc một trong hai tên miền trên. Tài khoản Google cá nhân có thể mang địa
   chỉ giống email trường nhưng không có `hd`.
 - Kiểm tra ở **mọi** lần đăng nhập, kể cả tài khoản đã liên kết `google_sub`.

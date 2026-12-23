@@ -41,7 +41,7 @@ async function signIn(who: Google): Promise<{ location: string; cookie: string }
     new Request("http://localhost:3000/api/auth/sign-in/social", {
       method: "POST",
       headers: { "content-type": "application/json", origin: "http://localhost:3000" },
-      body: JSON.stringify({ provider: "google", callbackURL: "/", errorCallbackURL: "/login" }),
+      body: JSON.stringify({ provider: "google", callbackURL: "/", errorCallbackURL: "/" }),
     }),
   );
   expect(start.status).toBe(200);

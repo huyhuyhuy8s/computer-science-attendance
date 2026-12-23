@@ -3,8 +3,8 @@
 import { Button } from "@cone-labs/design/button";
 import { CheckIcon } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
-import { encode } from "uqr";
-import { phoneCodeAction, phoneLinkedAction } from "@app/(app)/student/phone/actions";
+import { phoneCodeAction, phoneLinkedAction } from "@app/(app)/student/actions";
+import { QrCode } from "@components/qr-code";
 
 type Made = Awaited<ReturnType<typeof phoneCodeAction>>;
 type State = "waiting" | "linked" | "expired";
@@ -51,35 +51,18 @@ export function PhoneCode() {
         </Button>
       </div>
     );
-  const page = `${window.location.origin}/link-phone`;
+  const { origin, host } = window.location;
   return (
     <div className="max-w-xs space-y-4">
       {/* After "#", so the code never reaches a server log. */}
-      <QrCode text={`${page}#${made.code}`} />
+      <QrCode text={`${origin}/#${made.code}`} label="Mã QR để đăng nhập trên điện thoại" />
       <p className="text-sm text-muted-foreground">
-        Hoặc mở <span className="break-all text-foreground">{page.replace("https://", "")}</span> và nhập{" "}
+        Hoặc mở <span className="break-all text-foreground">{host}</span> và nhập{" "}
         <strong className="tracking-widest whitespace-nowrap text-foreground">
           {made.code.slice(0, 4)}-{made.code.slice(4)}
         </strong>
         . Đừng gửi mã cho ai.
       </p>
     </div>
-  );
-}
-
-/** Black on white in both themes: many phone cameras can't read an inverted code. */
-function QrCode({ text }: { text: string }) {
-  const { data, size } = encode(text, { ecc: "M", border: 3 });
-  const dark = data.flatMap((row, y) => row.flatMap((on, x) => (on ? `M${x} ${y}h1v1h-1z` : []))).join("");
-  return (
-    <svg
-      viewBox={`0 0 ${size} ${size}`}
-      role="img"
-      aria-label="Mã QR để đăng nhập trên điện thoại"
-      shapeRendering="crispEdges"
-      className="w-full rounded-2xl border bg-white"
-    >
-      <path d={dark} fill="#000" />
-    </svg>
   );
 }

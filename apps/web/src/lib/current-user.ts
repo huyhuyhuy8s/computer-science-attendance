@@ -27,7 +27,7 @@ export const currentUser = cache(async (): Promise<User | null> => {
 /** Every page and server action starts here: sends anyone without the role away. */
 export async function requireRole(...roles: Role[]): Promise<User> {
   const user = await currentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect("/");
   if (!roles.includes(user.role)) redirect(HOME[user.role]);
   return user;
 }

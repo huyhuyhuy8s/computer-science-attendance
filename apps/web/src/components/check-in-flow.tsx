@@ -4,7 +4,7 @@ import { Button } from "@cone-labs/design/button";
 import { CircleAlertIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { beginWalkUpAction } from "@app/check-in/actions";
+import { beginWalkUpAction } from "@app/actions";
 import { beginCheckInAction } from "@app/(app)/student/actions";
 import { CameraScreen } from "@components/camera-screen";
 import { CheckInResult } from "@components/check-in-result";

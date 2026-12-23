@@ -1,6 +1,7 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { auth } from "@lib/auth";
+import { CODE_LIFETIME, codeIdentifier, newCode } from "@lib/phone-link";
 import { type ActionResult, run } from "@lib/action";
 import { requireRole } from "@lib/current-user";
 import type { Turn } from "@lib/face";
@@ -12,7 +13,6 @@ import { appeal, askForLeave, cancelLeave } from "@server/requests";
 
 export async function giveConsentAction(): Promise<void> {
   await giveConsent(await requireRole("student"));
-  redirect("/student/face?start=1");
 }
 
 export async function withdrawConsentAction(): Promise<ActionResult> {
@@ -51,4 +51,20 @@ export async function beginCheckInAction(
     if (error instanceof UserError) return { message: error.message };
     throw error;
   }
+}
+
+export async function phoneCodeAction(): Promise<{ code: string; expiresAt: number }> {
+  const student = await requireRole("student");
+  const code = newCode();
+  const expiresAt = new Date(Date.now() + CODE_LIFETIME);
+  const { internalAdapter } = await auth().$context;
+  await internalAdapter.createVerificationValue({ identifier: codeIdentifier(code), value: student.id, expiresAt });
+  return { code, expiresAt: expiresAt.getTime() };
+}
+
+/** Has a phone used this code? A code disappears when it is used; the page stops asking once it expires. */
+export async function phoneLinkedAction(code: string): Promise<boolean> {
+  await requireRole("student");
+  const { internalAdapter } = await auth().$context;
+  return !(await internalAdapter.findVerificationValue(codeIdentifier(code)));
 }

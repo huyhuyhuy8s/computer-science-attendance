@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRightIcon } from "lucide-react";
 import { AutoRefresh } from "@components/auto-refresh";
-import { LinkButton } from "@components/link-button";
+import { NewClass } from "@components/new-class";
+import { ReviewList } from "@components/review-list";
 import { Nothing, PageTitle } from "@components/section";
 import { countStatuses } from "@lib/attendance";
 import { requireRole } from "@lib/current-user";
 import { addDays, formatClock, formatDay, localDate } from "@lib/time";
 import { attendance, currentSessions } from "@server/sessions";
 import { taughtClasses } from "@server/classes";
+import { needsReview } from "@server/requests";
 import { meetingsBetween } from "@server/timetable";
 
 export const metadata: Metadata = { title: "Lớp học" };
@@ -21,9 +23,10 @@ export default async function LecturerHome() {
   const ids = classes.map(({ cls }) => cls.id);
   const now = new Date();
   const today = localDate(now);
-  const [sessions, meetings] = await Promise.all([
+  const [sessions, meetings, review] = await Promise.all([
     currentSessions(ids),
     meetingsBetween(ids, today, addDays(today, 7)),
+    needsReview(user),
   ]);
   const open = sessions.filter((s) => s.state === "open");
   const rows = await attendance(open);
@@ -31,9 +34,7 @@ export default async function LecturerHome() {
     <>
       <AutoRefresh seconds={15} />
       <PageTitle title="Lớp học">
-        <LinkButton href="/lecturer/classes/new" variant="outline" size="lg">
-          Tạo lớp
-        </LinkButton>
+        <NewClass />
       </PageTitle>
       {!classes.length && <Nothing>Chưa có lớp nào.</Nothing>}
       <ul className="space-y-3">
@@ -77,6 +78,7 @@ export default async function LecturerHome() {
           );
         })}
       </ul>
+      <ReviewList review={review} />
     </>
   );
 }

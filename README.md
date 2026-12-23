@@ -41,6 +41,7 @@ của ứng dụng chỉ nghe trên localhost.
 3. Điền `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` và `ADMIN_EMAIL` vào `.env` trên MSI, rồi chạy lại script.
 
 `ADMIN_EMAIL` nên là Gmail cá nhân: email sinh viên phải để dành cho tài khoản sinh viên của bạn.
+Trang đầu chỉ cho chọn tài khoản tổ chức, nên admin dùng Gmail cá nhân đăng nhập ở `/?admin`.
 
 ## Chạy dev
 

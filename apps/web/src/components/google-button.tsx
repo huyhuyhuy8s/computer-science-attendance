@@ -5,7 +5,8 @@ import { toast } from "@cone-labs/design/sonner";
 import { useState } from "react";
 import { authClient } from "@lib/auth-client";
 
-export function GoogleButton() {
+/** `anyAccount`: admins may use a personal account. Everybody else is only offered Workspace accounts. */
+export function GoogleButton({ anyAccount = false }: { anyAccount?: boolean }) {
   const [busy, setBusy] = useState(false);
 
   async function signIn() {
@@ -13,7 +14,9 @@ export function GoogleButton() {
     const { error } = await authClient.signIn.social({
       provider: "google",
       callbackURL: "/",
-      errorCallbackURL: "/login",
+      errorCallbackURL: anyAccount ? "/?admin" : "/",
+      // Only tidies up Google's account list; the server decides who gets in (ADR 0007).
+      additionalParams: anyAccount ? undefined : { hd: "*" },
     });
     if (!error) return; // the browser is on its way to Google
     setBusy(false);
@@ -21,7 +24,7 @@ export function GoogleButton() {
   }
 
   return (
-    <Button size="lg" variant="outline" className="h-12 w-full" loading={busy} onClick={() => void signIn()}>
+    <Button size="lg" variant="outline" className="h-14 w-full text-base" loading={busy} onClick={() => void signIn()}>
       <svg viewBox="0 0 48 48" className="size-5" aria-hidden>
         <path
           fill="#EA4335"

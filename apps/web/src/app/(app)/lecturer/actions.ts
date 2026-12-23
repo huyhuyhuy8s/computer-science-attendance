@@ -38,6 +38,7 @@ export async function createClassAction(form: FormData): Promise<ActionResult> {
     const file = fileIn(form, "file");
     const parsed = file ? await readRosterFile(file) : null;
     const typed = Object.fromEntries([...form].filter(([, value]) => typeof value === "string" && value.trim()));
+    if (!file && !Object.keys(typed).length) throw new UserError("Chọn file Excel, hoặc nhập tay");
     const input = { ...parsed, semesterEnd: parsed?.semesterEnd ?? undefined, ...typed };
     classId = (await createClass(user, input, parsed?.students ?? (await rosterIn(form)))).id;
   });
