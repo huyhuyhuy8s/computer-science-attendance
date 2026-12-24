@@ -26,8 +26,9 @@ export async function analyze(image: Blob, selfie: boolean): Promise<Analysis> {
 export async function analyzeSelfie(image: Blob): Promise<Face & { modelVersion: string }> {
   const { faces, model_version } = await analyze(image, true);
   const face = selfieFace(faces);
-  if (face === "none") throw new UserError("Không thấy khuôn mặt nào, hãy đưa mặt vào giữa khung");
-  if (face === "several") throw new UserError("Có nhiều khuôn mặt trong khung, hãy chụp một mình");
-  if (face.quality < MIN_FACE_QUALITY) throw new UserError("Ảnh chưa rõ, hãy tìm chỗ sáng hơn và giữ yên máy");
+  if (face === "none") throw new UserError("Không thấy khuôn mặt nào, hãy đưa mặt vào giữa khung", "bad_photo");
+  if (face === "several") throw new UserError("Có nhiều khuôn mặt trong khung, hãy chụp một mình", "bad_photo");
+  if (face.quality < MIN_FACE_QUALITY)
+    throw new UserError("Ảnh chưa rõ, hãy tìm chỗ sáng hơn và giữ yên máy", "bad_photo");
   return { ...face, modelVersion: model_version };
 }

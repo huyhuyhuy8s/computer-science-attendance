@@ -2,7 +2,17 @@ import { eq } from "drizzle-orm";
 import { utils, read, write } from "xlsx";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { db } from "@db";
-import { checkIns, type Class, classes, faceEmbeddings, facePhotos, sessions, type User, users } from "@db/schema";
+import {
+  checkInRefusals,
+  checkIns,
+  type Class,
+  classes,
+  faceEmbeddings,
+  facePhotos,
+  sessions,
+  type User,
+  users,
+} from "@db/schema";
 import { SCAN_STEPS, type ScanStep } from "@lib/face";
 import { addDays, instant, localDate, MINUTE, weekdayOf } from "@lib/time";
 import { createAccount, ensureAdmin } from "@server/accounts";
@@ -112,6 +122,8 @@ const statusOf = async (sessionId: string, student: User) => {
   const session = (await db().query.sessions.findFirst({ where: eq(sessions.id, sessionId) }))!;
   return (await attendance([session])).get(sessionId)!.find((r) => r.student.id === student.id)?.status;
 };
+const refusals = async () =>
+  (await db().select().from(checkInRefusals).orderBy(checkInRefusals.id)).map((r) => r.reason);
 const shift = (sessionId: string, set: Partial<typeof sessions.$inferInsert>) =>
   db().update(sessions).set(set).where(eq(sessions.id, sessionId));
 
@@ -148,6 +160,27 @@ test("blocked: wrong face, off campus, no scan, wrong turn, someone else's chall
   await shift(session.id, { closesAt: new Date(Date.now() - 1) });
   await expect(startCheckIn(an, session.id)).rejects.toThrow("đã đóng");
   expect(await db().$count(checkIns)).toBe(0);
+  expect(await refusals()).toEqual(["wrong_face", "off_campus", "wrong_pose", "bad_photo"]);
+});
+
+test("the refusal log holds a time and a reason, never who, and forgets after 90 days", async () => {
+  await scan(an, "an");
+  await expect(walkUp("an")).rejects.toThrow("không có lớp nào");
+  await openSessionNow(teacher, cls.id);
+  await walkUp("an");
+  await expect(walkUp("an")).rejects.toThrow("đã điểm danh");
+  await expect(walkUp("stranger")).rejects.toThrow("Không nhận ra");
+  await expect(walkUp("an", { turned: "stranger:left stranger:right" })).rejects.toThrow();
+  const rows = await db().select().from(checkInRefusals).orderBy(checkInRefusals.id);
+  expect(rows.map((r) => r.reason).slice(0, 3)).toEqual(["no_open_class", "already_checked_in", "not_recognised"]);
+  expect(Object.keys(rows[0]).toSorted()).toEqual(["at", "id", "reason"]);
+  await db()
+    .update(checkInRefusals)
+    .set({ at: new Date(Date.now() - 91 * 24 * 60 * MINUTE) })
+    .where(eq(checkInRefusals.reason, "no_open_class"));
+  await syncSessions();
+  expect(await refusals()).not.toContain("no_open_class");
+  expect(await refusals()).toContain("not_recognised");
 });
 
 test("a missing or broken location is no location", () => {

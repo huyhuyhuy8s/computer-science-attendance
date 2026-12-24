@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@db";
 import {
   type CheckIn,
+  checkInRefusals,
   checkIns,
   classes,
   enrollments,
@@ -13,6 +14,7 @@ import {
   type User,
   users,
 } from "@db/schema";
+import { withinLimit } from "@lib/api";
 import { locationVerdict } from "@lib/campus";
 import { env } from "@lib/env";
 import { identify, matchFaces, poseMatches, similarity, type Turn } from "@lib/face";
@@ -24,11 +26,25 @@ import { analyze, analyzeSelfie } from "@server/face-service";
 import { classmatesOf, templatesOf, faceScanOf } from "@server/faces";
 import { requireSession } from "@server/sessions";
 
+/** Counts refused check-ins by reason. Capped, because anybody can cause them without signing in. */
+const refusalsLogged =
+  <A extends unknown[], T>(work: (...args: A) => Promise<T>) =>
+  async (...args: A): Promise<T> => {
+    try {
+      return await work(...args);
+    } catch (error) {
+      if (error instanceof UserError && error.refusal && withinLimit("refusal log", 120))
+        await db().insert(checkInRefusals).values({ reason: error.refusal });
+      throw error;
+    }
+  };
+
 /* Which way to turn is chosen here, signed, and good for a few minutes, so a prepared photo of the
  * wrong side doesn't pass and the browser can't pick its own side. */
 
 const CHALLENGE_LIFETIME = 5 * MINUTE;
 const EXPIRED = "Phiên quét mặt đã hết hạn, hãy bắt đầu lại";
+const OFF_CAMPUS = "Bạn đang ở ngoài trường. Hãy điểm danh khi đã đến lớp.";
 
 const sign = (payload: string) =>
   createHmac("sha256", env().AUTH_SECRET).update(`check-in:${payload}`).digest("base64url");
@@ -65,7 +81,7 @@ async function checkInSession(student: User, sessionId: string, now: Date) {
   if (!row) throw new UserError("Bạn không có trong lớp này");
   if (row.session.state !== "open" || now >= row.session.closesAt) throw new UserError("Buổi học đã đóng điểm danh");
   const done = await db().$count(checkIns, and(eq(checkIns.sessionId, sessionId), eq(checkIns.studentId, student.id)));
-  if (done) throw new UserError("Bạn đã điểm danh buổi này rồi");
+  if (done) throw new UserError("Bạn đã điểm danh buổi này rồi", "already_checked_in");
   return row;
 }
 
@@ -87,16 +103,18 @@ export const position = z.object({
 async function liveFace(frontPhoto: Blob, turnedPhoto: Blob, turn: Turn) {
   const [front, turned] = await Promise.all([analyzeSelfie(frontPhoto), analyzeSelfie(turnedPhoto)]);
   if (!poseMatches("front", front, front.pitch) || !poseMatches(turn, turned, front.pitch))
-    throw new UserError("Ảnh chưa đúng hướng, hãy quét lại");
+    throw new UserError("Ảnh chưa đúng hướng, hãy quét lại", "wrong_pose");
   if (similarity(front.embedding, turned.embedding) < thresholds().low)
-    throw new UserError("Hai ảnh không giống cùng một người, hãy quét lại");
+    throw new UserError("Hai ảnh không giống cùng một người, hãy quét lại", "photos_differ");
   return front;
 }
 
-export async function checkIn(
+type Photos = { token: string; front: Blob; turned: Blob; deviceId: string };
+
+export const checkIn = refusalsLogged(async function (
   student: User,
   sessionId: string,
-  input: { token: string; position: z.infer<typeof position>; front: Blob; turned: Blob; deviceId: string },
+  input: Photos & { position: z.infer<typeof position> },
 ): Promise<CheckIn> {
   const at = new Date(); // before the face check: waiting for it must not make anyone late
   const { turn, ...of } = readChallenge(input.token);
@@ -105,7 +123,7 @@ export async function checkIn(
   const flags: Flag[] = [];
 
   const where = locationVerdict(env().CAMPUS_BOUNDS, input.position);
-  if (where === "off_campus") throw new UserError("Bạn đang ở ngoài trường. Hãy điểm danh khi đã đến lớp.");
+  if (where === "off_campus") throw new UserError(OFF_CAMPUS, "off_campus");
   if (where === "uncertain") flags.push("location_uncertain");
 
   const front = await liveFace(input.front, input.turned, turn);
@@ -116,7 +134,7 @@ export async function checkIn(
   if (!own) throw new UserError("Bạn cần đăng ký khuôn mặt trước");
   known.delete(student.id);
   const score = similarity(front.embedding, own);
-  if (score < low) throw new UserError("Khuôn mặt không khớp với khuôn mặt đã đăng ký của bạn");
+  if (score < low) throw new UserError("Khuôn mặt không khớp với khuôn mặt đã đăng ký của bạn", "wrong_face");
   if (score < high) flags.push("face_borderline");
   const otherScore = Math.max(-1, ...[...known.values()].map((k) => similarity(front.embedding, k)));
   if (otherScore >= high) flags.push("resembles_classmate");
@@ -127,7 +145,7 @@ export async function checkIn(
     faceScore: score,
     otherScore: known.size ? otherScore : null,
   });
-}
+});
 
 /** Saves a check-in that passed every check. */
 async function record(
@@ -170,7 +188,7 @@ async function record(
       })
       .onConflictDoNothing()
       .returning();
-    if (!saved) throw new UserError("Bạn đã điểm danh buổi này rồi");
+    if (!saved) throw new UserError("Bạn đã điểm danh buổi này rồi", "already_checked_in");
     // The session may have closed as empty while the face check ran.
     if (session.state === "unconfirmed")
       await tx.update(sessions).set({ state: "closed" }).where(eq(sessions.id, sessionId));
@@ -194,12 +212,13 @@ const openSessions = (at: Date) =>
 export const anyClassOpen = async () => (await openSessions(new Date())).length > 0;
 
 /** Location is checked before the camera opens; the signed token carries the outcome. */
-export async function startWalkUp(where: z.infer<typeof position>) {
+export const startWalkUp = refusalsLogged(async function (where: z.infer<typeof position>) {
   const verdict = locationVerdict(env().CAMPUS_BOUNDS, where);
-  if (verdict === "off_campus") throw new UserError("Bạn đang ở ngoài trường. Hãy điểm danh khi đã đến lớp.");
-  if (!(await openSessions(new Date())).length) throw new UserError("Hiện không có lớp nào đang mở điểm danh.");
+  if (verdict === "off_campus") throw new UserError(OFF_CAMPUS, "off_campus");
+  if (!(await openSessions(new Date())).length)
+    throw new UserError("Hiện không có lớp nào đang mở điểm danh.", "no_open_class");
   return newChallenge(ANYONE, verdict);
-}
+});
 
 export function readWalkUp(token: string) {
   const { turn, student, session } = readChallenge(token);
@@ -207,7 +226,7 @@ export function readWalkUp(token: string) {
   return { turn, uncertain: session !== "on_campus" };
 }
 
-export async function walkUpCheckIn(input: { token: string; front: Blob; turned: Blob; deviceId: string }) {
+export const walkUpCheckIn = refusalsLogged(async function (input: Photos) {
   const at = new Date();
   const { turn, uncertain } = readWalkUp(input.token);
   const front = await liveFace(input.front, input.turned, turn);
@@ -226,6 +245,7 @@ export async function walkUpCheckIn(input: { token: string; front: Blob; turned:
   if (!match)
     throw new UserError(
       "Không nhận ra bạn trong các lớp đang mở điểm danh. Hãy quét lại ở chỗ sáng hơn. Nếu chưa đăng ký khuôn mặt, hãy đăng ký một lần bằng email trường, trên máy tính cũng được.",
+      "not_recognised",
     );
 
   const mine = roster.filter((r) => r.student.id === match.id);
@@ -235,7 +255,7 @@ export async function walkUpCheckIn(input: { token: string; front: Blob; turned:
   const { name } = mine[0].student;
   if (!next) {
     const last = done.find((d) => d.sessionId === sessionsOfMatch[0]?.session.id);
-    throw new UserError(`${name} đã điểm danh${last ? ` lúc ${formatClock(last.at)}` : ""} rồi.`);
+    throw new UserError(`${name} đã điểm danh${last ? ` lúc ${formatClock(last.at)}` : ""} rồi.`, "already_checked_in");
   }
   const saved = await record(match.id, next.session.id, {
     at,
@@ -245,7 +265,7 @@ export async function walkUpCheckIn(input: { token: string; front: Blob; turned:
     otherScore: match.second,
   });
   return { saved, session: next.session, name, className: next.cls.name };
-}
+});
 
 export async function decideCheckIn(user: User, checkInId: string, approve: boolean): Promise<void> {
   const found = await db().query.checkIns.findFirst({ where: eq(checkIns.id, checkInId) });

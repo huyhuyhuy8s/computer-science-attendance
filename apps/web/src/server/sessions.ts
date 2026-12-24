@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@db";
 import {
   type CheckIn,
+  checkInRefusals,
   checkIns,
   type Class,
   classes,
@@ -26,6 +27,7 @@ import { meetingsBetween } from "@server/timetable";
 
 /** Check-in opens this long before a meeting starts. */
 export const OPENS_EARLY = 30 * MINUTE;
+const REFUSALS_KEPT = 90 * 24 * 60 * MINUTE;
 
 /** When check-in opens and closes for a meeting of this class (ADR 0009). */
 export function checkInWindow(cls: Pick<Class, "onTimeMinutes" | "closeMinutes">, startsAt: Date) {
@@ -80,6 +82,9 @@ export async function syncSessions(now = new Date()): Promise<void> {
     .set({ state: "unconfirmed" })
     .where(and(over, notExists(someone)));
   await db().delete(facePhotos).where(lte(facePhotos.expiresAt, now));
+  await db()
+    .delete(checkInRefusals)
+    .where(lte(checkInRefusals.at, new Date(now.getTime() - REFUSALS_KEPT)));
 }
 
 /** A session outside the timetable, starting now: a make-up class, or a demo. */

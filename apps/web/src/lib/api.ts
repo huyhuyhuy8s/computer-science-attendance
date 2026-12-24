@@ -17,7 +17,7 @@ export async function jpegField(form: FormData, name: string): Promise<File> {
 const recent = new Map<string, number[]>();
 
 /** At most `max` calls a minute per user. In memory: one server runs the app. */
-function withinLimit(key: string, max: number): boolean {
+export function withinLimit(key: string, max: number): boolean {
   const now = Date.now();
   if (recent.size > 5000) recent.clear();
   const calls = (recent.get(key) ?? []).filter((t) => t > now - 60_000);

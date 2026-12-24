@@ -293,6 +293,29 @@ export const checkIns = pgTable(
 );
 export type CheckIn = typeof checkIns.$inferSelect;
 
+export const REFUSAL_REASONS = [
+  "off_campus",
+  "no_open_class",
+  "bad_photo",
+  "wrong_pose",
+  "photos_differ",
+  "not_recognised",
+  "wrong_face",
+  "already_checked_in",
+] as const;
+export type RefusalReason = (typeof REFUSAL_REASONS)[number];
+
+/** Refused check-ins, only to be counted. Never add who, which session, which phone or a score (ADR 0013). */
+export const checkInRefusals = pgTable(
+  "check_in_refusals",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    at: time("at").notNull().defaultNow(),
+    reason: text({ enum: REFUSAL_REASONS }).notNull(),
+  },
+  (t) => [index("check_in_refusals_at").on(t.at)],
+);
+
 export const CORRECTED_STATUSES = ["present", "late", "absent", "excused"] as const;
 export type CorrectedStatus = (typeof CORRECTED_STATUSES)[number];
 

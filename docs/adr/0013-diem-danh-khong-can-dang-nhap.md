@@ -19,7 +19,8 @@ mỗi lần điểm danh.
   lại, không chuyển cho giảng viên. Số liệu: docs/evaluation mục 3.7.
 - Người lạ, ảnh không rõ và sinh viên không có lớp lúc đó nhận **cùng một câu trả lời**, để không ai dùng trang này
   dò xem một người có học ở đây không.
-- Không lưu ảnh hay vector của người không được nhận ra.
+- Không lưu ảnh hay vector của người không được nhận ra. Mỗi lượt bị từ chối chỉ ghi **thời điểm và lý do** vào
+  `check_in_refusals`, xoá sau 90 ngày: đủ để đếm lỗi, không đủ để biết là ai (bổ sung 2026-12-24).
 - Đăng ký khuôn mặt vẫn cần đăng nhập email trường một lần, ở bất kỳ máy nào: phải có một lần chứng minh khuôn
   mặt này thuộc MSSV nào.
 
