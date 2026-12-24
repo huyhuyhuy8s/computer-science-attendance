@@ -12,7 +12,6 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 RUN adduser -D app
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
-COPY --from=build /app/public ./public
 # Migrations run when the server starts (src/instrumentation.ts).
 COPY --from=build /app/drizzle ./drizzle
 # Resized images are cached here.

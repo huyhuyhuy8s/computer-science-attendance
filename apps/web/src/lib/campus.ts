@@ -17,8 +17,9 @@ export function metresOutside(campus: Campus, p: Position): number {
   return Math.hypot(northSouth, eastWest);
 }
 
-export function locationVerdict(campus: Campus, p: Position): "on_campus" | "uncertain" | "off_campus" {
-  const outside = metresOutside(campus, p);
+/** Judged against the nearest campus. */
+export function locationVerdict(campuses: Campus[], p: Position): "on_campus" | "uncertain" | "off_campus" {
+  const outside = Math.min(...campuses.map((campus) => metresOutside(campus, p)));
   if (outside - p.accuracy > MARGIN_M) return "off_campus"; // even at best, not here
   return outside <= MARGIN_M && p.accuracy <= MAX_ACCURACY_M ? "on_campus" : "uncertain";
 }

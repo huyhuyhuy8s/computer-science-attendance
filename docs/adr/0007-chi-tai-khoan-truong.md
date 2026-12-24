@@ -1,6 +1,7 @@
 # ADR 0007: Chỉ đăng nhập bằng tài khoản trường
 
 - Trạng thái: Chấp nhận (chủ dự án chọn ngày 2026-12-22)
+- Tên miền và địa chỉ cụ thể bên dưới: nay là cấu hình, xem ADR 0014
 - Ngày: 2026-12-22
 - Thay thế: phần "Tự đăng ký" của ADR 0005 (phần "Xin tham gia lớp" giữ nguyên); phần Gmail cá nhân của ADR 0006
 

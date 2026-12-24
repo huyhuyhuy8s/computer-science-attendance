@@ -374,6 +374,26 @@ test("an address held by an admin is reported, and nothing is half imported", as
   expect(await db().$count(users, eq(users.studentCode, "SV07"))).toBe(0);
 });
 
+test("a list with addresses, for schools whose addresses don't contain the code", async () => {
+  // Signed in before being listed, so the code came from the address.
+  const early = await createAccount((await db().query.users.findFirst({ where: eq(users.role, "admin") }))!, {
+    role: "student",
+    name: "Dũng",
+    studentCode: "dung.le",
+  });
+  const added = await addStudents(teacher, cls.id, [
+    { studentCode: "SV11", name: "Chi", email: "chi.pham@student.school.edu" },
+    { studentCode: "SV12", name: "Dũng", email: early.email },
+    { studentCode: "SV13", name: "Em", email: "em@gmail.com" },
+  ]);
+  expect(added).toBe(3);
+  const emailOf = async (code: string) =>
+    (await db().query.users.findFirst({ where: eq(users.studentCode, code) }))?.email;
+  expect(await emailOf("SV11")).toBe("chi.pham@student.school.edu");
+  expect(await emailOf("SV12")).toBeUndefined(); // no second account for the same person
+  expect(await emailOf("SV13")).toBe("sv13@student.school.edu"); // a personal address can't sign in
+});
+
 test("reads real .xls and .xlsx files, and writes the report", async () => {
   const book = utils.book_new();
   utils.book_append_sheet(

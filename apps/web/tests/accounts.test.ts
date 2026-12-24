@@ -17,9 +17,17 @@ test("each role needs its own kind of address", async () => {
   await expect(createAccount(boss, { role: "admin", name, email: "nope" })).rejects.toThrow("Email");
   await expect(createAccount(boss, { role: "student", name, studentCode: "a b" })).rejects.toThrow("Mã số");
   await expect(createAccount(boss, { role: "root" as "admin", name, email: "a@school.edu" })).rejects.toThrow();
-  // A student's address always follows from the code, whatever is sent along.
-  const student = await createAccount(boss, { role: "student", name, studentCode: "sv01", email: "evil@gmail.com" });
-  expect(student).toMatchObject({ studentCode: "SV01", email: "sv01@student.school.edu" });
+  await expect(
+    createAccount(boss, { role: "student", name, studentCode: "sv01", email: "sv01@gmail.com" }),
+  ).rejects.toThrow("@student.school.edu");
+  // The form sends an empty address when the code is the address.
+  expect(await createAccount(boss, { role: "student", name, studentCode: "sv01", email: "" })).toMatchObject({
+    studentCode: "SV01",
+    email: "sv01@student.school.edu",
+  });
+  expect(
+    await createAccount(boss, { role: "student", name, studentCode: "sv02", email: "Binh.Tran@student.school.edu" }),
+  ).toMatchObject({ studentCode: "SV02", email: "binh.tran@student.school.edu" });
 });
 
 test("an address or code is used once, and the refusal is not logged as a change", async () => {

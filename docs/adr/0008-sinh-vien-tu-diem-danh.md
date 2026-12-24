@@ -1,6 +1,7 @@
 # ADR 0008: Sinh viên tự điểm danh trên điện thoại, ghi nhận ngay
 
 - Trạng thái: Chấp nhận (chủ dự án chọn ngày 2026-12-22)
+- Tên miền và địa chỉ cụ thể bên dưới: nay là cấu hình, xem ADR 0014
 - Ngày: 2026-12-22
 - Bổ sung bởi: ADR 0013 (điểm danh không cần đăng nhập)
 - Thay đổi: quy tắc "AI chỉ đề xuất" ở CLAUDE.md §5, chỉ cho điểm danh của sinh viên

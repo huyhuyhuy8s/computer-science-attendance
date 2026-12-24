@@ -4,7 +4,7 @@ import { db } from "@db";
 import { type Class, classes, enrollments, joinRequests, type User, users } from "@db/schema";
 import { schoolDomains } from "@lib/auth";
 import type { RosterRow } from "@lib/roster";
-import { studentEmail } from "@lib/school-accounts";
+import { hasDomain, studentEmail } from "@lib/school-accounts";
 import { isDate, localDate } from "@lib/time";
 import { UserError } from "@lib/user-error";
 import { audit, type Tx } from "@server/audit";
@@ -63,42 +63,56 @@ export async function createClass(
 /** Creates missing accounts, then puts everybody on the roster. Returns how many were new to it. */
 async function enrollRows(tx: Tx, classId: string, rows: RosterRow[]): Promise<number> {
   if (!rows.length) return 0;
-  const codes = rows.map((r) => r.studentCode);
+  const domains = schoolDomains();
+  // A personal address in the list can't sign in, so it is ignored.
+  const listed = rows.map((r) => (r.email && hasDomain(r.email, domains.student) ? r.email : undefined));
   await tx
     .insert(users)
     .values(
-      rows.map((r) => ({
+      rows.map((r, i) => ({
         name: r.name,
         role: "student" as const,
         studentCode: r.studentCode,
-        email: studentEmail(r.studentCode, schoolDomains()),
+        email: listed[i] ?? studentEmail(r.studentCode, domains),
         emailVerified: true,
       })),
     )
     .onConflictDoNothing();
-  const students = await tx
-    .select({ id: users.id, code: users.studentCode })
+  const known = await tx
+    .select({ id: users.id, code: users.studentCode, email: users.email })
     .from(users)
-    .where(inArray(users.studentCode, codes));
+    .where(
+      and(
+        eq(users.role, "student"),
+        or(
+          inArray(
+            users.studentCode,
+            rows.map((r) => r.studentCode),
+          ),
+          inArray(
+            users.email,
+            listed.filter((e) => e !== undefined),
+          ),
+        ),
+      ),
+    );
+  const byCode = new Map(known.map((s) => [s.code, s.id]));
+  // Someone who signed in before being listed has a code made from the address.
+  const byEmail = new Map(known.map((s) => [s.email, s.id]));
+  const found = rows.map((r, i) => byCode.get(r.studentCode) ?? (listed[i] && byEmail.get(listed[i])));
   // The insert skips an address held by another account, e.g. an admin using their student one.
-  const found = new Set(students.map((s) => s.code));
-  const taken = codes.filter((c) => !found.has(c));
+  const taken = rows.filter((_, i) => !found[i]).map((r) => r.studentCode);
   if (taken.length) throw new UserError(`Email trường của MSSV ${taken.join(", ")} đang thuộc về tài khoản khác`);
+  const students = [...new Set(found.filter((id) => id !== undefined))];
   const added = await tx
     .insert(enrollments)
-    .values(students.map((s) => ({ classId, studentId: s.id })))
+    .values(students.map((studentId) => ({ classId, studentId })))
     .onConflictDoNothing()
     .returning();
   // Someone on the roster no longer needs to ask.
-  await tx.delete(joinRequests).where(
-    and(
-      eq(joinRequests.classId, classId),
-      inArray(
-        joinRequests.studentId,
-        students.map((s) => s.id),
-      ),
-    ),
-  );
+  await tx
+    .delete(joinRequests)
+    .where(and(eq(joinRequests.classId, classId), inArray(joinRequests.studentId, students)));
   return added.length;
 }
 

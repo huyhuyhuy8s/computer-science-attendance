@@ -17,6 +17,7 @@ export function CreateAccountForm({ domains }: { domains: SchoolDomains }) {
   const [role, setRole] = useState<Role>("lecturer");
   const [name, setName] = useState("");
   const [login, setLogin] = useState("");
+  const [email, setEmail] = useState("");
 
   // Clear the form after a success only: a mistake keeps what was typed.
   const [seen, setSeen] = useState(result);
@@ -25,6 +26,7 @@ export function CreateAccountForm({ domains }: { domains: SchoolDomains }) {
     if (result?.ok) {
       setName("");
       setLogin("");
+      setEmail("");
     }
   }
 
@@ -51,7 +53,7 @@ export function CreateAccountForm({ domains }: { domains: SchoolDomains }) {
               value={role}
               onChange={(e) => {
                 setRole(e.target.value as Role);
-                setLogin("");
+                setEmail("");
               }}
             >
               {(["lecturer", "student", "admin"] as const).map((r) => (
@@ -74,7 +76,7 @@ export function CreateAccountForm({ domains }: { domains: SchoolDomains }) {
               onChange={(e) => setName(e.target.value)}
             />
           </Field>
-          {role === "student" ? (
+          {role === "student" && (
             <Field>
               <FieldLabel htmlFor="studentCode">Mã số sinh viên</FieldLabel>
               <Input
@@ -86,25 +88,27 @@ export function CreateAccountForm({ domains }: { domains: SchoolDomains }) {
                 value={login}
                 onChange={(e) => setLogin(e.target.value)}
               />
-              <FieldDescription>Email đăng nhập là MSSV@{domains.student}</FieldDescription>
-            </Field>
-          ) : (
-            <Field>
-              <FieldLabel htmlFor="email">Email Google</FieldLabel>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                required
-                autoComplete="off"
-                value={login}
-                onChange={(e) => setLogin(e.target.value)}
-              />
-              <FieldDescription>
-                {role === "lecturer" ? `Phải có đuôi @${domains.lecturer}` : "Tài khoản Google bất kỳ"}
-              </FieldDescription>
             </Field>
           )}
+          <Field>
+            <FieldLabel htmlFor="email">Email Google</FieldLabel>
+            <Input
+              id="email"
+              name="email"
+              type="email"
+              required={role !== "student"}
+              autoComplete="off"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <FieldDescription>
+              {role === "admin"
+                ? "Tài khoản Google bất kỳ"
+                : role === "lecturer"
+                  ? `Phải có đuôi @${domains.lecturer}`
+                  : `Để trống nếu là MSSV@${domains.student}`}
+            </FieldDescription>
+          </Field>
           <div aria-live="polite">
             {result && (
               <Alert variant={result.ok ? "default" : "destructive"}>

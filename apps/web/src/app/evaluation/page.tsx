@@ -73,7 +73,7 @@ export default async function EvaluationPage() {
     <>
       <header className="border-b">
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" aria-label="Điểm danh HCMUTE, về trang chính">
+          <Link href="/" aria-label="Điểm danh, về trang chính">
             <Brand />
           </Link>
           <Link href="/" className="py-2 font-medium text-primary underline underline-offset-4">

@@ -9,7 +9,7 @@ export function NewClass() {
   return (
     <FormDialog label="Tạo lớp" title="Tạo lớp" submit="Tạo lớp" action={createClassAction}>
       <Field>
-        <FieldLabel htmlFor="file">File Excel “Danh sách điểm danh” của phòng đào tạo</FieldLabel>
+        <FieldLabel htmlFor="file">File Excel danh sách lớp</FieldLabel>
         <Input id="file" name="file" type="file" accept=".xls,.xlsx" />
       </Field>
       <details>

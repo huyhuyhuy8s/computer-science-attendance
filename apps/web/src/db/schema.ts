@@ -42,7 +42,7 @@ export const users = pgTable(
     emailVerified: boolean("email_verified").notNull().default(false),
     image: text(),
     role: text({ enum: ROLES }).notNull(),
-    /** MSSV; students only. Always the first part of their school address. */
+    /** MSSV; students only. From the class list, or the first part of the address on a first sign-in. */
     studentCode: text("student_code").unique(),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: createdAt(),

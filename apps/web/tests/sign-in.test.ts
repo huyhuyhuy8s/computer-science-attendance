@@ -86,7 +86,7 @@ test.each<[string, Google, string]>([
   ["a school-looking address from another Workspace", { ...student, hd: "evil.example" }, "not_a_school_account"],
   ["an unverified address", { ...student, email_verified: false }, "not_a_school_account"],
   ["a look-alike domain", { ...student, email: "1@fake-student.school.edu" }, "not_a_school_account"],
-  ["a lecturer nobody added", lecturer, "lecturer_not_added"],
+  ["a lecturer nobody added", lecturer, "not_added"],
 ])("%s is refused", async (_, who, error) => {
   const { location, cookie } = await signIn(who);
   expect(errorOf(location)).toBe(error);

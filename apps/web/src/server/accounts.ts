@@ -3,7 +3,8 @@ import { z } from "zod";
 import { db } from "@db";
 import { authSessions, ROLES, type User, users } from "@db/schema";
 import { schoolDomains } from "@lib/auth";
-import { isLecturerEmail, studentEmail } from "@lib/school-accounts";
+import { hasDomain, studentEmail } from "@lib/school-accounts";
+import { STUDENT_CODE } from "@lib/roster";
 import { UserError } from "@lib/user-error";
 import { audit } from "@server/audit";
 
@@ -16,23 +17,21 @@ export const newAccount = z
   })
   .transform((a, ctx) => {
     const domains = schoolDomains();
-    if (a.role === "student") {
-      if (!a.studentCode || !/^[A-Z0-9._-]{3,50}$/.test(a.studentCode)) {
-        ctx.addIssue({ code: "custom", message: "Mã số sinh viên không hợp lệ" });
-        return z.NEVER;
-      }
-      return { ...a, studentCode: a.studentCode, email: studentEmail(a.studentCode, domains) };
+    const isStudent = a.role === "student";
+    if (isStudent && !STUDENT_CODE.test(a.studentCode ?? "")) {
+      ctx.addIssue({ code: "custom", message: "Mã số sinh viên không hợp lệ" });
+      return z.NEVER;
     }
-    const email = z.email().safeParse(a.email);
+    const email = z.email().safeParse(a.email || (isStudent ? studentEmail(a.studentCode!, domains) : ""));
     if (!email.success) {
       ctx.addIssue({ code: "custom", message: "Email không hợp lệ" });
       return z.NEVER;
     }
-    if (a.role === "lecturer" && !isLecturerEmail(email.data, domains)) {
-      ctx.addIssue({ code: "custom", message: `Email giảng viên phải có đuôi @${domains.lecturer}` });
+    if (a.role !== "admin" && !hasDomain(email.data, domains[a.role])) {
+      ctx.addIssue({ code: "custom", message: `Email phải có đuôi @${domains[a.role]}` });
       return z.NEVER;
     }
-    return { ...a, email: email.data, studentCode: null };
+    return { ...a, email: email.data, studentCode: isStudent ? a.studentCode! : null };
   });
 
 export async function createAccount(actor: User, input: z.input<typeof newAccount>): Promise<User> {

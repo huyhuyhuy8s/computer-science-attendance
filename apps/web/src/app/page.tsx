@@ -26,8 +26,8 @@ export default async function Entry({ searchParams }: Props) {
   const agent = from.get("user-agent");
   const domains = schoolDomains();
   const messages: Record<SignInError | "access_denied", string> = {
-    not_a_school_account: `Hãy chọn tài khoản @${domains.student} hoặc @${domains.lecturer}.`,
-    lecturer_not_added: "Email giảng viên này chưa được thêm vào hệ thống. Hãy liên hệ quản trị viên.",
+    not_a_school_account: `Hãy chọn tài khoản ${[...new Set([domains.student, domains.lecturer])].map((d) => `@${d}`).join(" hoặc ")}.`,
+    not_added: "Email này chưa được thêm vào hệ thống. Hãy liên hệ quản trị viên.",
     account_locked: "Tài khoản này đã bị khoá. Hãy liên hệ quản trị viên.",
     access_denied: "Bạn đã huỷ đăng nhập.",
   };

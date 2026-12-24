@@ -12,6 +12,7 @@ Object.assign(process.env, {
   GOOGLE_CLIENT_SECRET: "test-google-secret",
   STUDENT_EMAIL_DOMAIN: "@Student.School.edu",
   LECTURER_EMAIL_DOMAIN: "school.edu",
+  CAMPUS_BOUNDS: "10.84979,106.76911,10.85436,106.77432; 16.07,108.14,16.08,108.16",
 });
 
 beforeAll(() => migrate(db(), { migrationsFolder: "drizzle" }));

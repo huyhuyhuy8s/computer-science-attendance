@@ -3,6 +3,7 @@ import { attendanceRate, attendanceStatus } from "@lib/attendance";
 import { locationVerdict } from "@lib/campus";
 import { matchFaces, poseMatches, selfieFace, similarity, template } from "@lib/face";
 import { parsePastedStudents, parseRoster } from "@lib/roster";
+import { signInError } from "@lib/school-accounts";
 import { addDays, instant, localDate, weekdayOf } from "@lib/time";
 import { meetings, overlaps } from "@lib/timetable";
 
@@ -75,7 +76,10 @@ test("overlapping slots", () => {
   expect(overlaps(slot, { ...slot, validFrom: "2026-12-30", validTo: "2027-01-30" })).toBe(false);
 });
 
-const campus = { south: 10.84979, west: 106.76911, north: 10.85436, east: 106.77432 };
+const campuses = [
+  { south: 10.84979, west: 106.76911, north: 10.85436, east: 106.77432 },
+  { south: 16.07, west: 108.14, north: 16.08, east: 108.16 },
+];
 test.each([
   ["inside", 10.852, 106.772, 20, "on_campus"],
   ["just outside the gate", 10.8493, 106.772, 20, "on_campus"],
@@ -83,8 +87,10 @@ test.each([
   ["1 km away, imprecise", 10.841, 106.772, 1500, "uncertain"],
   ["1 km away", 10.841, 106.772, 30, "off_campus"],
   ["at home across town", 10.776, 106.7, 60, "off_campus"],
+  ["at the second campus", 16.075, 108.15, 20, "on_campus"],
+  ["between the two", 13, 107.5, 60, "off_campus"],
 ])("location: %s", (_, latitude, longitude, accuracy, verdict) => {
-  expect(locationVerdict(campus, { latitude, longitude, accuracy })).toBe(verdict);
+  expect(locationVerdict(campuses, { latitude, longitude, accuracy })).toBe(verdict);
 });
 
 test("head poses", () => {
@@ -148,7 +154,7 @@ test("a template is as long as an embedding, and closer to a new photo than eith
 const ROWS = [
   ["TRƯỜNG ĐẠI HỌC X"],
   ["", "", "Học kỳ: HK01 - Năm học: 2026-2027"],
-  ["Môn học/Nhóm: Thị giác máy tính (COVI530418) - Nhóm 01"],
+  ["Môn học/Nhóm: Thị giác máy tính (CV101) - Nhóm 01"],
   ["TT", "Mã SV", "", "Họ và tên lót", "Tên", "Ngày sinh"],
   [1, "2600001", "", "Trần Thị ", "Bình", "01/02/2004"],
   [2, 2600002, "", "Lê  Văn", "Cường", ""],
@@ -158,7 +164,7 @@ const ROWS = [
 
 test("reads the university's roster export", () => {
   expect(parseRoster(ROWS)).toEqual({
-    courseCode: "COVI530418",
+    courseCode: "CV101",
     name: "Thị giác máy tính - Nhóm 01",
     semester: "HK01 2026-2027",
     semesterEnd: "2027-01-31",
@@ -170,11 +176,20 @@ test("reads the university's roster export", () => {
   expect(() => parseRoster([["a", "b"]])).toThrow("Mã SV");
 });
 
+test("a shared domain gives nobody an account by itself", () => {
+  const shared = { student: "school.edu", lecturer: "school.edu" };
+  const who = { email: "an.nguyen@school.edu", emailVerified: true, hostedDomain: "school.edu" };
+  expect(signInError(who, null, shared)).toBe("not_added");
+  expect(signInError(who, { role: "student", isActive: true }, shared)).toBeNull();
+  expect(signInError(who, { role: "lecturer", isActive: true }, shared)).toBeNull();
+});
+
 test("reads pasted students", () => {
   const { students, unreadable } = parsePastedStudents(
     "MSSV, Họ tên\n2600001, Trần Thị Bình\n2\t2600002\tLê Văn Cường\tc@x.vn\nkhông có mã\n",
   );
   expect(students.map((s) => s.studentCode)).toEqual(["2600001", "2600002"]);
-  expect(students[1].name).toBe("Lê Văn Cường");
+  expect(students[0]).not.toHaveProperty("email");
+  expect(students[1]).toMatchObject({ name: "Lê Văn Cường", email: "c@x.vn" });
   expect(unreadable).toEqual(["không có mã"]);
 });

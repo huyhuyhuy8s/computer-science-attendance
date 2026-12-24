@@ -3,7 +3,7 @@ import { Providers } from "@components/providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Điểm danh | HCMUTE", template: "%s | Điểm danh HCMUTE" },
+  title: { default: "Điểm danh", template: "%s | Điểm danh" },
   description: "Điểm danh lớp học bằng khuôn mặt",
 };
 

@@ -1,6 +1,6 @@
 import type { Role } from "@db/schema";
 
-/** Who may sign in (ADR 0007). Pure rules; the domains come from the environment. */
+/** Who may sign in (ADR 0007, 0014). Pure rules; the domains come from the environment. */
 
 export type SchoolDomains = { student: string; lecturer: string };
 
@@ -11,7 +11,7 @@ export type GoogleIdentity = {
   hostedDomain?: string;
 };
 
-export type SignInError = "not_a_school_account" | "lecturer_not_added" | "account_locked";
+export type SignInError = "not_a_school_account" | "not_added" | "account_locked";
 
 const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 1);
 
@@ -34,8 +34,9 @@ export function signInError(
   domains: SchoolDomains,
 ): SignInError | null {
   if (!account) {
-    if (isSchoolAccount(who, domains.student, domains)) return null;
-    return isSchoolAccount(who, domains.lecturer, domains) ? "lecturer_not_added" : "not_a_school_account";
+    // Lecturers first: on a shared domain nobody can tell who is a student, so everybody must be added.
+    if (isSchoolAccount(who, domains.lecturer, domains)) return "not_added";
+    return isSchoolAccount(who, domains.student, domains) ? null : "not_a_school_account";
   }
   if (!account.isActive) return "account_locked";
   // Admins are added by hand and may use any Google account.
@@ -51,6 +52,6 @@ export function studentEmail(code: string, domains: SchoolDomains): string {
   return `${code.toLowerCase()}@${domains.student}`;
 }
 
-export function isLecturerEmail(email: string, domains: SchoolDomains): boolean {
-  return domainOf(email.toLowerCase()) === domains.lecturer;
+export function hasDomain(email: string, domain: string): boolean {
+  return domainOf(email.toLowerCase()) === domain;
 }

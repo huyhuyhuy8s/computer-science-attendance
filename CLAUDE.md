@@ -6,7 +6,8 @@ File này là luật chung cho mọi người và mọi AI coding assistant (Cla
 
 - Sinh viên tự điểm danh trên điện thoại bằng vị trí và khuôn mặt khi đang ở trường. Giảng viên theo dõi, duyệt các trường hợp đáng ngờ, duyệt đơn nghỉ và sửa kết quả.
 - Vai trò: `admin`, `lecturer`, `student`.
-- Sinh viên đăng nhập bằng `MSSV@student.hcmute.edu.vn`, giảng viên bằng email `@hcmute.edu.vn` do admin thêm (ADR 0007). Sinh viên xin tham gia lớp đang mở nhận yêu cầu và chỉ vào lớp khi giảng viên duyệt (ADR 0005).
+- Không gắn với trường nào: tên miền email và khuôn viên nằm trong `.env`, mỗi trường một bản cài đặt (ADR 0014). Không đưa tên, logo, địa chỉ hay tên miền của một trường vào mã nguồn.
+- Sinh viên và giảng viên đăng nhập bằng email trường; giảng viên do admin thêm (ADR 0007). Sinh viên xin tham gia lớp đang mở nhận yêu cầu và chỉ vào lớp khi giảng viên duyệt (ADR 0005).
 - Thuật ngữ: `GLOSSARY.md`. ADR 0001–0003 mô tả cách làm cũ, đã được ADR 0008–0010 thay thế.
 
 ## 2. Cấu trúc repo
@@ -31,7 +32,7 @@ Không tạo thư mục cấp cao mới khi chưa có ADR.
 |Công cụ|Vite+ (`vp`): format, lint, type check, test|
 | AI | InsightFace (SCRFD + ArcFace), ONNX Runtime, OpenCV, NumPy |
 | CSDL | PostgreSQL 16 + pgvector |
-|Hạ tầng|Docker Compose trên máy MSI, Tailscale Funnel (HTTPS), GitHub Actions|
+|Hạ tầng|Docker Compose, Tailscale Funnel (HTTPS), GitHub Actions|
 
 Thêm thư viện mới: ghi lý do trong mô tả PR. Đổi một dòng trong bảng trên: cần ADR.
 
@@ -111,7 +112,7 @@ Dữ liệu khuôn mặt là dữ liệu cá nhân nhạy cảm (Luật Bảo v�
 ## 10. Lệnh thường dùng
 
 ```bash
-bash infra/deploy-msi.sh                  # đưa bản hiện tại lên máy MSI và mở Tailscale Funnel
+bash infra/deploy.sh <ssh host>           # đưa bản hiện tại lên máy chủ và mở Tailscale Funnel
 docker compose up -d --build              # chạy toàn bộ hệ thống local (cần .env)
 cd apps/web && npm run check && npm test && npm run build   # test cần Postgres có pgvector, xem README
 cd apps/web && npm run fix                # tự format và sửa lỗi lint

@@ -11,7 +11,7 @@ One course section taught by one lecturer in one semester.
 _Avoid_: Course, group
 
 **Roster**:
-The students who belong to a class, whether imported from the university's list, added by the lecturer, or admitted through a join request.
+The students who belong to a class, whether imported from the school's list, added by the lecturer, or admitted through a join request.
 _Avoid_: Student list, enrollment (which means face enrollment to most readers)
 
 **Join Request**:
