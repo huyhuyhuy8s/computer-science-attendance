@@ -8,11 +8,12 @@ const LONGEST_SIDE = 960;
 export function useFrontCamera(active: boolean): {
   video: RefObject<HTMLVideoElement | null>;
   ready: boolean;
-  error: string | null;
+  /** "denied": the person, or an earlier answer the browser remembers. "failed": anything else. */
+  problem: "denied" | "failed" | null;
 } {
   const video = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<"denied" | "failed" | null>(null);
   useEffect(() => {
     if (!active) return;
     let stream: MediaStream | undefined;
@@ -29,12 +30,7 @@ export function useFrontCamera(active: boolean): {
         setReady(true);
       } catch (e) {
         if (gone) return;
-        const denied = e instanceof DOMException && e.name === "NotAllowedError";
-        setError(
-          denied
-            ? "Bạn chưa cho phép dùng camera. Hãy bật quyền camera cho trang này rồi tải lại."
-            : "Không mở được camera. Hãy đóng ứng dụng khác đang dùng camera rồi tải lại.",
-        );
+        setProblem(e instanceof DOMException && e.name === "NotAllowedError" ? "denied" : "failed");
       }
     }
     void open();
@@ -44,7 +40,7 @@ export function useFrontCamera(active: boolean): {
       setReady(false);
     };
   }, [active]);
-  return { video, ready, error };
+  return { video, ready, problem };
 }
 
 /** The current frame as a JPEG, as the camera sees it (the preview is mirrored, this is not). */

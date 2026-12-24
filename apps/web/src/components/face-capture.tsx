@@ -3,6 +3,7 @@
 import { Alert, AlertDescription } from "@cone-labs/design/alert";
 import { ArrowDownIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, CheckIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { PermissionHelp } from "@components/permission-help";
 import { captureFrame, upload, useFrontCamera } from "@lib/camera";
 import type { ScanStep } from "@lib/face";
 
@@ -35,7 +36,7 @@ export function FaceCapture({
   walkUpToken?: string;
   onDone: (photos: Partial<Record<ScanStep, Blob>>) => void;
 }) {
-  const { video, ready, error } = useFrontCamera(true);
+  const { video, ready, problem } = useFrontCamera(true);
   const [index, setIndex] = useState(0);
   const [progress, setProgress] = useState(0);
   const [hint, setHint] = useState<string | null>(null);
@@ -97,10 +98,13 @@ export function FaceCapture({
     };
   }, [ready, steps, video, walkUpToken]);
 
-  if (error)
+  if (problem === "denied") return <PermissionHelp permission="camera" />;
+  if (problem === "failed")
     return (
       <Alert variant="destructive">
-        <AlertDescription>{error}</AlertDescription>
+        <AlertDescription>
+          Không mở được camera. Hãy đóng ứng dụng khác đang dùng camera rồi tải lại trang.
+        </AlertDescription>
       </Alert>
     );
   const step = steps[index];

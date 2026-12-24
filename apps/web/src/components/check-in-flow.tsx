@@ -9,6 +9,7 @@ import { beginCheckInAction } from "@app/(app)/student/actions";
 import { CameraScreen } from "@components/camera-screen";
 import { CheckInResult } from "@components/check-in-result";
 import { BIG_BUTTON } from "@components/link-button";
+import { type Permission, PermissionDenied, PermissionHelp } from "@components/permission-help";
 import type { AttendanceStatus } from "@lib/attendance";
 import { upload } from "@lib/camera";
 import type { ScanStep, Turn } from "@lib/face";
@@ -31,13 +32,12 @@ function locate(): Promise<Where> {
           longitude: String(coords.longitude),
           accuracy: String(coords.accuracy),
         }),
+      // "Unavailable" is what some phones answer when their location is switched off.
       (e) =>
         reject(
-          new Error(
-            e.code === e.PERMISSION_DENIED
-              ? "Cần cho phép truy cập vị trí để điểm danh. Hãy bật quyền vị trí cho trang này rồi thử lại."
-              : "Không xác định được vị trí. Hãy bật GPS, lại gần cửa sổ rồi thử lại.",
-          ),
+          e.code === e.TIMEOUT
+            ? new Error("Không xác định được vị trí. Hãy lại gần cửa sổ rồi thử lại.")
+            : new PermissionDenied("location"),
         ),
       { enableHighAccuracy: true, timeout: 20_000, maximumAge: 30_000 },
     );
@@ -51,6 +51,7 @@ export function CheckInFlow({ sessionId }: { sessionId?: string }) {
   const [scan, setScan] = useState<Scan | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState<Permission | null>(null);
   const steps = useMemo<ScanStep[]>(() => (scan ? ["front", scan.turn] : []), [scan]);
 
   async function start() {
@@ -62,7 +63,8 @@ export function CheckInFlow({ sessionId }: { sessionId?: string }) {
       if ("message" in challenge) throw new Error(challenge.message);
       setScan({ ...challenge, where });
     } catch (e) {
-      setError((e as Error).message);
+      if (e instanceof PermissionDenied) setBlocked(e.permission);
+      else setError((e as Error).message);
     } finally {
       setStarting(false);
     }
@@ -86,6 +88,7 @@ export function CheckInFlow({ sessionId }: { sessionId?: string }) {
     setScan(null);
   }
 
+  if (blocked) return <PermissionHelp permission={blocked} />;
   if (scan)
     return (
       <CameraScreen
