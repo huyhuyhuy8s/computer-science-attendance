@@ -1,0 +1,82 @@
+name: iPhone Safari
+
+on:
+  push:
+    paths: ["apps/web/**", ".github/workflows/iphone.yml"]
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Real Mobile Safari on a simulator. GitHub sometimes has no Mac free; run it again then.
+jobs:
+  safari:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      DATABASE_URL: postgresql://localhost:5432/attendance_iphone
+      APP_URL: http://localhost:3000
+      AUTH_SECRET: only-for-this-test-and-long-enough-to-pass
+      ADMIN_EMAIL: boss@example.com
+      STUDENT_EMAIL_DOMAIN: student.example.edu
+      LECTURER_EMAIL_DOMAIN: example.edu
+      CAMPUS_BOUNDS: 10.84,106.76,10.86,106.78
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Boot an iPhone
+        run: |
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          xcrun simctl boot "$UDID"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl list devices | grep "$UDID"
+      - name: Database
+        run: |
+          brew install --quiet pgvector
+          PG=$(ls "$(brew --prefix pgvector)/share" | grep '^postgresql@' | sort -V | tail -1)
+          brew install --quiet "$PG"
+          brew services start "$PG"
+          export PATH="$(brew --prefix "$PG")/bin:$PATH"
+          dirname "$(which psql)" >> "$GITHUB_PATH"
+          until pg_isready; do sleep 1; done
+          createdb attendance_iphone
+      - run: npm ci
+      - run: npm run build
+      - name: Start the app with one class open
+        run: |
+          cp -r .next/static .next/standalone/.next/ && cp -r drizzle .next/standalone/
+          (cd .next/standalone && node server.js > /tmp/app.log 2>&1 &)
+          curl --retry 30 --retry-delay 1 --retry-connrefused -fsS http://localhost:3000/healthz
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          insert into classes (id, course_code, name, semester, semester_end, lecturer_id)
+            select 'c', 'X', 'Lớp thử', 'HK01', current_date + 60, id from users;
+          insert into sessions (id, class_id, starts_at, on_time_until, closes_at, state)
+            values ('s', 'c', now(), now() + interval '1 hour', now() + interval '2 hours', 'open');
+          SQL
+      - name: Appium
+        run: |
+          npm install --global --silent appium
+          appium driver install xcuitest
+          appium driver run xcuitest download-wda -- --outdir=/tmp/wda --kind=sim --platform=ios
+          (appium --log /tmp/appium.log --log-level error:info > /dev/null 2>&1 &)
+          curl --retry 30 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:4723/status
+          xcrun simctl bootstatus "$UDID" -b
+      - run: node scripts/iphone.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-screens
+          path: |
+            apps/web/iphone-screens
+            /tmp/app.log
+            /tmp/appium.log

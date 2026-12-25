@@ -117,6 +117,7 @@ docker compose up -d --build              # chạy toàn bộ hệ thống local
 cd apps/web && npm run check && npm test && npm run build   # test cần Postgres có pgvector, xem README
 cd apps/web && npm run fix                # tự format và sửa lỗi lint
 cd services/ai && pytest && ruff check .
+# Safari trên iPhone thật (giả lập): GitHub Actions "iPhone Safari" tự chạy khi push; ảnh màn hình ở mục Artifacts
 # Đánh giá model: xem eval/README.md
 DATABASE_URL=... node apps/web/scripts/demo-data.mjs <email giảng viên>   # lớp mẫu 59 sinh viên bịa
 ```
