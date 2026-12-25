@@ -59,12 +59,17 @@ export function CheckInFlow({ sessionId }: { sessionId?: string }) {
     setError(null);
     try {
       const where = await locate();
-      const challenge = await (sessionId ? beginCheckInAction(sessionId) : beginWalkUpAction(where));
+      const begin = () => (sessionId ? beginCheckInAction(sessionId) : beginWalkUpAction(where));
+      // A dropped connection is a TypeError. Common on a phone, and starting twice is harmless.
+      const challenge = await begin().catch((e: unknown) => {
+        if (e instanceof TypeError) return begin();
+        throw e;
+      });
       if ("message" in challenge) throw new Error(challenge.message);
       setScan({ ...challenge, where });
     } catch (e) {
       if (e instanceof PermissionDenied) setBlocked(e.permission);
-      else setError((e as Error).message);
+      else setError(e instanceof TypeError ? "Mất kết nối mạng, vui lòng thử lại" : (e as Error).message);
     } finally {
       setStarting(false);
     }

@@ -13,29 +13,37 @@ export class PermissionDenied extends Error {
 
 const NAME: Record<Permission, string> = { location: "Vị trí", camera: "Camera" };
 
-/** Where the switch is, with the labels each phone uses. iPhone: support.apple.com/vi-vn/guide/iphone/iphb01fc3c85 */
+/**
+ * Where the switch is, with the labels each phone uses, the likeliest fix first. The iPhone steps are
+ * walked through on a real Safari by scripts/iphone.mjs.
+ */
 function stepsFor(permission: Permission, agent: string): string[] {
   const name = NAME[permission];
+  const again = `Bấm “Tải lại trang”, làm lại và chọn Cho phép.`;
   if (/iPhone|iPad/.test(agent)) {
-    const services = `Mở Cài đặt của iPhone → Quyền riêng tư & Bảo mật → Dịch vụ định vị. Bật lên, rồi chọn ${/CriOS/.test(agent) ? "Chrome" : "mục Safari"} → Khi dùng ứng dụng.`;
-    if (/CriOS/.test(agent))
-      return permission === "location" ? [services] : ["Mở Cài đặt của iPhone → Ứng dụng → Chrome, bật Camera."];
-    const site = `Chạm nút ở cạnh trái thanh địa chỉ → Cài đặt trang web → ${name} → Cho phép.`;
-    return permission === "location" ? [site, services] : [site];
+    const chrome = /CriOS/.test(agent);
+    const phone =
+      permission === "location" &&
+      `Vẫn bị chặn: mở Cài đặt của iPhone → Quyền riêng tư & Bảo mật → Dịch vụ định vị. Bật lên, rồi chọn ${chrome ? "Chrome" : "Trang web Safari"} → Khi dùng Ứng dụng.`;
+    const app = chrome
+      ? permission === "camera" && "Vẫn bị chặn: mở Cài đặt của iPhone → Ứng dụng → Chrome, bật Camera."
+      : `Vẫn bị chặn: mở Cài đặt của iPhone → Ứng dụng → Safari → ${name} → Hỏi.`;
+    return [again, phone, app].filter((step) => step !== false);
   }
-  const site = `Chạm biểu tượng bên trái thanh địa chỉ → Quyền → ${name} → Cho phép.`;
-  return permission === "location" ? ["Bật Vị trí của điện thoại.", site] : [site];
+  const site = `Vẫn bị chặn: chạm biểu tượng bên trái thanh địa chỉ → Quyền → ${name} → Cho phép.`;
+  return permission === "location" ? ["Bật Vị trí của điện thoại.", again, site] : [again, site];
 }
 
 /**
  * A blocked permission is refused at once, without a prompt, and only the person can change that.
- * Reloads instead of retrying: Safari keeps a refusal for as long as the page is open.
+ * Reloads instead of retrying: after a refusal Safari only asks again on a fresh page.
  */
 export function PermissionHelp({ permission }: { permission: Permission }) {
   return (
     <div className="space-y-4 text-left">
       <div role="alert" className="space-y-2 rounded-xl bg-stage-late p-4 text-signal-foreground">
-        <p className="font-semibold">{NAME[permission]} đang bị chặn</p>
+        {/* One string: VoiceOver reads two pieces of text as two items. */}
+        <p className="font-semibold">{`${NAME[permission]} đang bị chặn`}</p>
         <ol className="list-decimal space-y-2 pl-5">
           {stepsFor(permission, navigator.userAgent).map((step) => (
             <li key={step}>{step}</li>
